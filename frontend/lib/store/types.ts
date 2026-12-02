@@ -2,7 +2,7 @@ export type UserRole = 'guest' | 'customer' | 'admin'
 export type CustomerView = 'home' | 'categories' | 'cart' | 'favorites' | 'profile' | 'book-detail'
 export type AdminPage =
   | 'dashboard' | 'kitap-yonetimi' | 'kategori-yazar' | 'kullanici-yonetimi' | 'siparisler'
-  | 'raporlar' | 'gelir' | 'islem-kayitlari' | 'ayarlar'
+  | 'kuponlar' | 'yorumlar' | 'raporlar' | 'gelir' | 'islem-kayitlari' | 'ayarlar'
 
 export interface AuthUser {
   id: string
@@ -58,6 +58,20 @@ export interface OrderLine {
 
 export type OrderStatus = 'pending' | 'shipped' | 'delivered' | 'cancelled'
 
+/** Sipariş durum çizelgesindeki tek kayıt. */
+export interface OrderEvent {
+  id: number
+  status: OrderStatus
+  fromStatus: OrderStatus | null
+  note: string | null
+  /** İşlemi yapanın rolü; sistem/silinmiş kullanıcı için null */
+  actorRole: 'customer' | 'admin' | null
+  /** Yalnızca yönetici panelinde dolu gelir */
+  actorName: string | null
+  /** ISO tarih */
+  at: string
+}
+
 export interface Order {
   /** Veritabanı kimliği (API çağrıları için) */
   dbId: string
@@ -67,7 +81,10 @@ export interface Order {
   total: number
   subtotal: number
   shippingFee: number
+  couponCode: string | null
+  discountAmount: number
   shippingAddress: string
+  timeline: OrderEvent[]
   items: OrderLine[]
   status: OrderStatus
   customerName: string

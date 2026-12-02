@@ -128,7 +128,8 @@ Tüm uçlar `/api` altındadır. Kimlik gerektiren isteklerde `Authorization: Be
 | POST | `/books/{book}/reviews` | Yorum ekle (kitap başına tek yorum, aksi 409) |
 | PUT / DELETE | `/reviews/{id}` | Yorumu güncelle (sahibi) / sil (sahibi veya yönetici) |
 | GET | `/orders`, `/orders/{id}` | Yalnızca kendi siparişleri |
-| POST | `/orders` | Sipariş ver: `{ items: [{ book_id, quantity }], shipping_address }` |
+| POST | `/orders` | Sipariş ver: `{ items: [{ book_id, quantity }], shipping_address, coupon_code? }`; yanıtta `timeline` (durum çizelgesi) da gelir |
+| POST | `/coupons/validate` | Sepet için kupon önizlemesi: `{ coupon_code, items }` → indirim, kargo, toplam (geçersizse 422) |
 | POST | `/orders/{id}/cancel` | Bekleyen siparişi iptal et (stok iade edilir) |
 
 **Yönetici (`/admin`, yalnızca admin rolü)**
@@ -144,15 +145,27 @@ Tüm uçlar `/api` altındadır. Kimlik gerektiren isteklerde `Authorization: Be
 | GET / POST / PUT / DELETE | `/admin/users`, `/admin/users/{id}` | Kullanıcı yönetimi (soft delete; kendini silme/rol değiştirme engelli) |
 | POST | `/admin/users/{id}/restore` | Silinen kullanıcıyı geri getir |
 | GET | `/admin/orders`, `/admin/orders/{id}` | Tüm siparişler (`status`, `search` filtresi) |
-| PATCH | `/admin/orders/{id}/status` | Durum güncelle (`pending → shipped → delivered`, iptal) |
+| PATCH | `/admin/orders/{id}/status` | Durum güncelle (`pending → shipped → delivered`, iptal); isteğe bağlı `note` (müşteri de görür), çizelgeye kim/ne zaman/not ile kaydedilir |
+| GET / POST / PUT / DELETE | `/admin/coupons`, `/admin/coupons/{id}` | Kupon yönetimi (yüzde/sabit tutar, min. sepet, azami indirim, limitler, tarih aralığı); siparişte kullanılmış kupon silinemez (409) |
+| GET | `/admin/reviews`, `/admin/reviews/summary`, `/admin/reviews/books` | Müşteri yorumları (`search`, `rating`, `book_id` filtresi), puan özeti/dağılımı ve yorum yapılmış kitaplar |
+| DELETE | `/admin/reviews/{id}` | Uygunsuz yorumu sil (işlem kaydına yazılır) |
+| GET / PUT | `/admin/settings` | Mağaza ayarları: `low_stock_threshold` (düşük stok eşiği, 0–1000) |
 | GET | `/admin/reports/summary` | Toplam gelir, sipariş, satılan kitap, düşük stok, müşteri sayısı |
 | GET | `/admin/reports/sales` | Dönemsel gelir: `period=monthly\|yearly`, `count` |
-| GET | `/admin/reports/top-books`, `/categories`, `/low-stock` | Çok satanlar, kategori satışları, düşük stok |
+| GET | `/admin/reports/top-books`, `/categories`, `/low-stock` | Çok satanlar, kategori satışları, düşük stok (eşik ayarlardan gelir, yanıtta `meta.threshold`) |
 | GET | `/admin/activity-logs` | İşlem kayıtları (`user_id`, `action`, `subject_type`, `from`, `to`) |
 
 **HTTP durum kodları:** `200/201/204` başarı, `401` oturum yok veya hatalı giriş, `403` yetki yok, `404` kayıt yok, `409` iş kuralı ihlali (yetersiz stok, ilişkili kayıt, geçersiz durum geçişi), `422` doğrulama hatası (`errors` alanıyla). Tüm hatalar `{ "message": "..." }` biçimindedir.
 
 **Sipariş kuralları (backend'de):** fiyat ve toplam sunucuda veritabanı fiyatlarından hesaplanır; 500 TL üzeri kargo ücretsizdir, altında 29,90 TL'dir. Stok kontrolü ve düşümü tek transaction içindedir.
+
+**Kupon kuralları (backend'de):** kod büyük/küçük harfe duyarsızdır; aktiflik, başlangıç/bitiş tarihi, minimum sepet tutarı, toplam ve kişi başı kullanım limiti sunucuda kontrol edilir. İndirim ara toplamı aşamaz, yüzde kuponlarında azami indirim uygulanır, kargo ücreti indirimli tutara göre belirlenir. İptal edilen siparişin kupon hakkı geri döner. `first_order_only` işaretli kupon (örn. `HOSGELDIN10`) yalnızca iptal edilmemiş siparişi olmayan müşteriler tarafından kullanılabilir. Kupon satırı sipariş sırasında kilitlenir (eşzamanlı kullanımda limit aşılmaz).
+
+**Sipariş zaman çizelgesi:** her durum değişikliği (`order_status_histories`) kim, ne zaman, hangi durumdan hangisine ve not bilgisiyle kaydedilir. Müşteri yalnızca işlemi yapanın rolünü ("Mağaza"/"Siz") görür; yönetici adı yalnızca panelde görünür.
+
+**Düşük stok uyarısı:** eşik yönetici panelinde (Ayarlar) değiştirilir; dashboard kartı, üst çubuktaki bildirim zili ve raporlar aynı eşiği kullanır. Pasif kitaplar uyarıya dahil edilmez.
+
+> Bu özellikler için yeni tablolar vardır (`coupons`, `order_status_histories`, `settings`; `orders` tablosuna `coupon_id`, `coupon_code`, `discount_amount` eklendi). Mevcut veritabanında `php artisan migrate` çalıştırın; eski siparişlerin çizelgesi otomatik oluşturulur. Örnek kuponlar (`HOSGELDIN10`, `KITAP50`, `YAZ25`, `ESKIKAMPANYA`) `php artisan db:seed` ile yüklenir.
 
 ## Frontend Kurulumu (React / Next.js)
 

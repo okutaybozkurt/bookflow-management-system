@@ -43,6 +43,9 @@ class ReportController extends Controller
 
     public function lowStock(): JsonResponse
     {
-        return response()->json(['data' => $this->reports->lowStock()]);
+        return response()->json([
+            'data' => $this->reports->lowStock(),
+            'meta' => ['threshold' => $this->reports->lowStockThreshold()],
+        ]);
     }
 }

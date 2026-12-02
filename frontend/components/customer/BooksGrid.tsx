@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
+import { ArrowUpDown } from 'lucide-react'
 import { useApp } from '@/lib/store'
 import BookCard from './BookCard'
 import CategoryBar from './CategoryBar'
@@ -8,12 +9,29 @@ import CategoryBar from './CategoryBar'
 export default function BooksGrid() {
   const { books, catalogLoading, catalogError, refreshCatalog, catalogSearch, setCatalogSearch } = useApp()
   const [activeCategory, setActiveCategory] = useState('Hepsi')
+  const [sortOption, setSortOption] = useState<'default' | 'price_asc' | 'price_desc' | 'popular' | 'rating'>('default')
+  const [onlyInStock, setOnlyInStock] = useState(false)
 
   const term = catalogSearch.toLocaleLowerCase('tr-TR')
-  const filteredBooks = books.filter((book) =>
-    (activeCategory === 'Hepsi' || book.category === activeCategory) &&
-    (!term || [book.title, book.author, book.isbn ?? ''].some((v) => v.toLocaleLowerCase('tr-TR').includes(term)))
-  )
+  const filteredBooks = useMemo(() => {
+    let list = books.filter((book) =>
+      (activeCategory === 'Hepsi' || book.category === activeCategory) &&
+      (!term || [book.title, book.author, book.isbn ?? ''].some((v) => v.toLocaleLowerCase('tr-TR').includes(term))) &&
+      (!onlyInStock || book.stock > 0)
+    )
+
+    if (sortOption === 'price_asc') {
+      list = [...list].sort((a, b) => a.price - b.price)
+    } else if (sortOption === 'price_desc') {
+      list = [...list].sort((a, b) => b.price - a.price)
+    } else if (sortOption === 'popular') {
+      list = [...list].sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0))
+    } else if (sortOption === 'rating') {
+      list = [...list].sort((a, b) => (b.averageRating ?? 0) - (a.averageRating ?? 0))
+    }
+
+    return list
+  }, [books, activeCategory, term, onlyInStock, sortOption])
 
   return (
     <section className="max-w-7xl mx-auto px-4 py-8">
@@ -45,11 +63,41 @@ export default function BooksGrid() {
         </div>
       </div>
 
-      {/* Section title */}
-      <div className="flex items-center justify-between mb-5">
+      {/* Section title & Filters */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
         <div className="flex items-center gap-3">
           <div className="w-1 h-6 bg-primary rounded-full" />
           <h3 className="text-lg font-bold text-foreground">Kitaplar</h3>
+          <span className="text-xs text-muted-foreground font-medium">({filteredBooks.length} kitap)</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Stok Filtresi */}
+          <label className="flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer select-none bg-white border border-border px-3 py-2 rounded-lg hover:border-primary/40 transition-colors">
+            <input 
+              type="checkbox" 
+              checked={onlyInStock} 
+              onChange={(e) => setOnlyInStock(e.target.checked)} 
+              className="w-3.5 h-3.5 accent-[oklch(0.68_0.19_46)] rounded"
+            />
+            Sadece Stoktakiler
+          </label>
+
+          {/* Sıralama Menüsü */}
+          <div className="flex items-center gap-1.5 bg-white border border-border rounded-lg px-2.5 py-1.5 text-xs">
+            <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground" />
+            <select
+              value={sortOption}
+              onChange={(e) => setSortOption(e.target.value as any)}
+              className="bg-transparent font-medium text-foreground outline-none cursor-pointer pr-1"
+            >
+              <option value="default">Varsayılan Sıralama</option>
+              <option value="price_asc">Fiyat: Düşükten Yükseğe</option>
+              <option value="price_desc">Fiyat: Yüksekten Düşüğe</option>
+              <option value="popular">En Çok Satanlar</option>
+              <option value="rating">En Yüksek Puanlılar</option>
+            </select>
+          </div>
         </div>
       </div>
 

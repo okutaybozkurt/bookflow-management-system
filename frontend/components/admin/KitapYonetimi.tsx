@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useRef, useMemo } from 'react'
-import { Plus as PlusIcon, Search as SearchIcon, Edit2 as EditIcon, Trash2 as TrashIcon, X as XIcon, Loader2 as LoaderIcon, Upload as UploadIcon, Image as ImageIcon } from 'lucide-react'
+import { useState, useRef, useMemo, useEffect, useCallback } from 'react'
+import { Plus as PlusIcon, Minus as MinusIcon, Search as SearchIcon, Edit2 as EditIcon, Trash2 as TrashIcon, X as XIcon, Loader2 as LoaderIcon, Upload as UploadIcon, RotateCcw as RestoreIcon } from 'lucide-react'
 import Image from 'next/image'
 import { useApp } from '@/lib/store'
 import { errorMessage } from '@/lib/api'
@@ -28,6 +28,7 @@ export default function KitapYonetimi() {
     category: '',
     cover: '',
     description: '',
+    isActive: true,
   })
 
   const filteredBooks = useMemo(() => {
@@ -36,6 +37,62 @@ export default function KitapYonetimi() {
       book.author.toLowerCase().includes(searchTerm.toLowerCase())
     )
   }, [books, searchTerm])
+
+  const [stockUpdatingId, setStockUpdatingId] = useState<string | null>(null)
+
+  // Silinmiş kitaplar: ayrı bir görünümde listelenir ve geri getirilebilir.
+  const [showDeleted, setShowDeleted] = useState(false)
+  const [deletedBooks, setDeletedBooks] = useState<any[]>([])
+  const [deletedLoading, setDeletedLoading] = useState(false)
+
+  const loadDeleted = useCallback(async () => {
+    setDeletedLoading(true)
+    try {
+      setDeletedBooks(await booksApi.listDeleted())
+    } catch (error) {
+      addToast(errorMessage(error, 'Silinen kitaplar yüklenemedi.'), 'error')
+    } finally {
+      setDeletedLoading(false)
+    }
+  }, [addToast])
+
+  useEffect(() => { if (showDeleted) loadDeleted() }, [showDeleted, loadDeleted])
+
+  const handleRestore = async (book: any) => {
+    try {
+      await booksApi.restore(book.id)
+      await Promise.all([refreshCatalog(), loadDeleted()])
+      addToast(`"${book.title}" geri getirildi.`, 'success')
+    } catch (error) {
+      addToast(errorMessage(error, 'Kitap geri getirilemedi.'), 'error')
+    }
+  }
+
+  const handleQuickStock = async (book: any, delta: number, e: React.MouseEvent) => {
+    e.stopPropagation()
+    const newStock = Math.max(0, book.stock + delta)
+    if (newStock === book.stock) return
+
+    setStockUpdatingId(book.id)
+    try {
+      await booksApi.update(book.id, {
+        title: book.title,
+        price: book.price.toString(),
+        stock: newStock.toString(),
+        isbn: book.isbn || '',
+        description: book.description || '',
+        author_id: book.authorId,
+        category_id: book.categoryId,
+        is_active: book.isActive,
+      })
+      await refreshCatalog()
+      addToast(`"${book.title}" stoğu ${newStock} olarak güncellendi.`, 'success')
+    } catch (err) {
+      addToast(errorMessage(err, 'Stok güncellenemedi.'), 'error')
+    } finally {
+      setStockUpdatingId(null)
+    }
+  }
 
   const handleEdit = (book: any) => {
     setEditingBook(book)
@@ -50,6 +107,7 @@ export default function KitapYonetimi() {
       category: book.category,
       cover: book.cover,
       description: book.description || '',
+      isActive: book.isActive,
     })
     setTab('edit')
   }
@@ -106,6 +164,7 @@ export default function KitapYonetimi() {
         stock: form.stock,
         isbn: form.isbn.trim(),
         description: form.description,
+        is_active: form.isActive,
         author_id: await resolveAuthorId(form.author),
         category_id: await resolveCategoryId(form.category),
         cover: coverFile,
@@ -143,7 +202,7 @@ export default function KitapYonetimi() {
             } else {
               setTab('add')
               setCoverFile(null)
-              setForm({ title: '', author: '', price: '', stock: '', isbn: '', category: '', cover: '', description: '' })
+              setForm({ title: '', author: '', price: '', stock: '', isbn: '', category: '', cover: '', description: '', isActive: true })
               setIsManualCategory(false)
             }
           }}
@@ -156,7 +215,8 @@ export default function KitapYonetimi() {
 
       {tab === 'list' ? (
         <div className="space-y-4">
-          <div className="relative max-w-sm">
+          <div className="flex flex-wrap items-center gap-3">
+          <div className="relative w-full max-w-sm">
             <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input
               type="text"
@@ -166,7 +226,40 @@ export default function KitapYonetimi() {
               className="w-full pl-9 pr-4 py-2 border border-border rounded-lg text-sm outline-none focus:border-primary shadow-sm"
             />
           </div>
+          <button
+            onClick={() => setShowDeleted((v) => !v)}
+            className={`flex items-center gap-1.5 px-3 py-2 border rounded-lg text-xs font-semibold transition-colors ${showDeleted ? 'bg-foreground text-background border-foreground' : 'bg-white border-border text-muted-foreground hover:bg-muted'}`}
+          >
+            <RestoreIcon className="w-3.5 h-3.5" /> {showDeleted ? 'Aktif kitaplara dön' : 'Silinenleri göster'}
+          </button>
+          </div>
 
+          {showDeleted ? (
+            <div className="bg-white rounded-xl border border-border overflow-hidden shadow-sm">
+              <div className="px-4 py-3 border-b border-border text-xs text-muted-foreground">
+                Silinen kitaplar vitrinde görünmez; geçmiş siparişler korunur. Geri getirdiğinizde kitap tekrar listelenir.
+              </div>
+              {deletedLoading ? (
+                <p className="px-4 py-10 text-center text-sm text-muted-foreground">Yükleniyor...</p>
+              ) : deletedBooks.length === 0 ? (
+                <p className="px-4 py-10 text-center text-sm text-muted-foreground">Silinmiş kitap yok.</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {deletedBooks.filter((b) => !searchTerm || b.title.toLowerCase().includes(searchTerm.toLowerCase()) || b.author.toLowerCase().includes(searchTerm.toLowerCase())).map((b) => (
+                    <li key={b.id} className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-bold text-foreground">{b.title}</p>
+                        <p className="text-xs text-muted-foreground">{b.author} · ₺{b.price.toFixed(2)} · stok {b.stock}</p>
+                      </div>
+                      <button onClick={() => handleRestore(b)} className="flex items-center gap-1.5 text-xs font-semibold text-primary border border-primary/30 hover:bg-primary/10 px-3 py-1.5 rounded-md transition-colors">
+                        <RestoreIcon className="w-3.5 h-3.5" /> Geri Getir
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
           <div className="bg-white rounded-xl border border-border overflow-hidden shadow-sm">
             <table className="w-full text-left">
               <thead>
@@ -191,7 +284,10 @@ export default function KitapYonetimi() {
                           <Image src={book.cover} alt={book.title} fill className="object-cover" />
                         </div>
                         <div>
-                          <p className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">{book.title}</p>
+                          <p className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
+                            {book.title}
+                            {!book.isActive && <span className="ml-2 align-middle px-1.5 py-0.5 rounded bg-zinc-200 text-[10px] font-bold text-zinc-600">Satışta değil</span>}
+                          </p>
                           <p className="text-xs text-muted-foreground">{book.author}</p>
                         </div>
                       </div>
@@ -200,12 +296,43 @@ export default function KitapYonetimi() {
                       <span className="px-2 py-1 rounded bg-muted text-[10px] font-bold text-muted-foreground">{book.category}</span>
                     </td>
                     <td className="px-4 py-3 text-right text-sm font-bold text-foreground">₺{book.price.toFixed(2)}</td>
-                    <td className="px-4 py-3 text-right text-sm text-foreground">{book.stock}</td>
+                    <td className="px-4 py-3 text-right text-sm" onClick={(e) => e.stopPropagation()}>
+                      <div className="inline-flex items-center gap-1.5 bg-muted/40 border border-border rounded-lg p-1">
+                        <button
+                          type="button"
+                          disabled={book.stock <= 0 || stockUpdatingId === book.id}
+                          onClick={(e) => handleQuickStock(book, -1, e)}
+                          title="Stoğu 1 azalt"
+                          className="w-6 h-6 flex items-center justify-center rounded hover:bg-white text-muted-foreground hover:text-foreground disabled:opacity-30 transition-colors"
+                        >
+                          <MinusIcon className="w-3 h-3" />
+                        </button>
+                        <span className={`w-10 text-center font-bold text-xs ${book.stock === 0 ? 'text-red-600' : 'text-foreground'}`}>
+                          {stockUpdatingId === book.id ? '...' : book.stock === 0 ? 'Yok' : book.stock}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={stockUpdatingId === book.id}
+                          onClick={(e) => handleQuickStock(book, 1, e)}
+                          title="Stoğu 1 artır"
+                          className="w-6 h-6 flex items-center justify-center rounded hover:bg-white text-muted-foreground hover:text-foreground disabled:opacity-30 transition-colors"
+                        >
+                          <PlusIcon className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-center">
                       <div className="flex items-center justify-center gap-2">
-                        <button className="p-1.5 hover:bg-primary/10 rounded-md text-primary transition-colors"><EditIcon className="w-4 h-4" /></button>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); handleEdit(book) }}
+                          aria-label={`${book.title} düzenle`}
+                          className="p-1.5 hover:bg-primary/10 rounded-md text-primary transition-colors"
+                        >
+                          <EditIcon className="w-4 h-4" />
+                        </button>
                         <button 
                           onClick={(e) => handleDelete(book.id, e)}
+                          aria-label={`${book.title} sil`}
                           className="p-1.5 hover:bg-destructive/10 rounded-md text-destructive transition-colors"
                         >
                           <TrashIcon className="w-4 h-4" />
@@ -217,6 +344,7 @@ export default function KitapYonetimi() {
               </tbody>
             </table>
           </div>
+          )}
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-8 animate-in slide-in-from-bottom-4 duration-300">
@@ -279,6 +407,10 @@ export default function KitapYonetimi() {
                 <input type="number" placeholder="Stok *" className="w-full px-4 py-3 border border-border rounded-xl outline-none focus:border-primary" value={form.stock} onChange={e => setForm({...form, stock: e.target.value})} />
                 <input placeholder="ISBN" className="w-full px-4 py-3 border border-border rounded-xl outline-none focus:border-primary" value={form.isbn} onChange={e => setForm({...form, isbn: e.target.value})} />
               </div>
+              <label className="flex items-center gap-2 text-sm cursor-pointer">
+                <input type="checkbox" checked={form.isActive} onChange={e => setForm({...form, isActive: e.target.checked})} className="w-4 h-4 accent-[oklch(0.68_0.19_46)]" />
+                Satışta (kapatılırsa müşteri vitrininde görünmez)
+              </label>
               <textarea rows={4} placeholder="Açıklama" className="w-full px-4 py-3 border border-border rounded-xl outline-none focus:border-primary resize-none" value={form.description} onChange={e => setForm({...form, description: e.target.value})} />
             </div>
             <div className="flex gap-4 pt-4">

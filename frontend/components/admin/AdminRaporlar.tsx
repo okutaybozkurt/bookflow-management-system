@@ -58,14 +58,14 @@ export default function AdminRaporlar() {
         </div>
 
         <div className="bg-white rounded-xl border border-border overflow-hidden">
-          <h3 className="font-semibold text-foreground text-sm p-5 pb-3">Düşük Stok (5 ve altı)</h3>
+          <h3 className="font-semibold text-foreground text-sm p-5 pb-3">Düşük Stok ({lowStock.data?.threshold ?? '…'} ve altı)</h3>
           <ReportState loading={lowStock.loading} error={lowStock.error} />
-          {!lowStock.loading && (lowStock.data?.length ?? 0) === 0 && !lowStock.error && (
+          {!lowStock.loading && (lowStock.data?.books.length ?? 0) === 0 && !lowStock.error && (
             <p className="px-5 pb-6 text-sm text-muted-foreground">Düşük stoklu kitap yok. 👍</p>
           )}
           <table className="w-full text-sm">
             <tbody>
-              {(lowStock.data ?? []).map((b) => (
+              {(lowStock.data?.books ?? []).map((b) => (
                 <tr key={b.id} className="border-t border-border">
                   <td className="px-5 py-2.5 font-medium text-foreground">{b.title}</td>
                   <td className={`px-5 py-2.5 text-right font-semibold ${b.stock === 0 ? 'text-red-600' : 'text-amber-600'}`}>

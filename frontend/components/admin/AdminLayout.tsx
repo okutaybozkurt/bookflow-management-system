@@ -7,6 +7,8 @@ import KitapYonetimi from './KitapYonetimi'
 import KategoriYazar from './KategoriYazar'
 import KullaniciYonetimi from './KullaniciYonetimi'
 import AdminOrders from './AdminOrders'
+import AdminKuponlar from './AdminKuponlar'
+import AdminYorumlar from './AdminYorumlar'
 import AdminRaporlar from './AdminRaporlar'
 import AdminGelir from './AdminGelir'
 import AdminIslemKayitlari from './AdminIslemKayitlari'
@@ -23,6 +25,8 @@ export default function AdminLayout() {
       case 'kategori-yazar': return <KategoriYazar />
       case 'kullanici-yonetimi': return <KullaniciYonetimi />
       case 'siparisler': return <AdminOrders />
+      case 'kuponlar': return <AdminKuponlar />
+      case 'yorumlar': return <AdminYorumlar />
       case 'raporlar': return <AdminRaporlar />
       case 'gelir': return <AdminGelir />
       case 'islem-kayitlari': return <AdminIslemKayitlari />

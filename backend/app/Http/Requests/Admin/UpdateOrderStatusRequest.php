@@ -15,7 +15,10 @@ class UpdateOrderStatusRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['status' => ['required', Rule::enum(OrderStatus::class)]];
+        return [
+            'status' => ['required', Rule::enum(OrderStatus::class)],
+            'note' => ['nullable', 'string', 'max:255'],
+        ];
     }
 
     public function messages(): array
@@ -23,6 +26,7 @@ class UpdateOrderStatusRequest extends FormRequest
         return [
             'status.required' => 'Sipariş durumu zorunludur.',
             'status.enum' => 'Geçersiz sipariş durumu.',
+            'note.max' => 'Not en fazla 255 karakter olabilir.',
         ];
     }
 }

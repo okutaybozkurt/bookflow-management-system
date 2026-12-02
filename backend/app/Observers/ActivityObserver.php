@@ -14,7 +14,7 @@ class ActivityObserver
     /** Sipariş sonrası otomatik stok düşüşü gibi gürültülü değişiklikler loglanmaz. */
     private const IGNORED = ['stock', 'updated_at'];
 
-    private const LABELS = ['Book' => 'Kitap', 'Category' => 'Kategori', 'Author' => 'Yazar'];
+    private const LABELS = ['Book' => 'Kitap', 'Category' => 'Kategori', 'Author' => 'Yazar', 'Coupon' => 'Kupon', 'Review' => 'Yorum'];
 
     public function __construct(private readonly ActivityLogger $logger) {}
 
@@ -47,7 +47,9 @@ class ActivityObserver
     private function write(string $action, string $verb, Model $model, array $props = []): void
     {
         $label = self::LABELS[class_basename($model)] ?? class_basename($model);
-        $name = $model->title ?? $model->name ?? '#'.$model->getKey();
+        $name = method_exists($model, 'activityLabel')
+            ? $model->activityLabel()
+            : ($model->title ?? $model->name ?? $model->code ?? '#'.$model->getKey());
 
         $this->logger->log($action, "{$label} {$verb}: {$name}", $model, $props);
     }

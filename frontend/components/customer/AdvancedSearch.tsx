@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { Search, X, TrendingUp, Sparkles } from 'lucide-react'
+import { Search, TrendingUp, Sparkles } from 'lucide-react'
 import Image from 'next/image'
 import { useApp } from '@/lib/store'
 

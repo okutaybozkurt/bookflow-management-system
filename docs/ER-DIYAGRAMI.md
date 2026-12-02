@@ -119,6 +119,9 @@ Ayrıca Laravel Sanctum'un oluşturduğu `personal_access_tokens` tablosu vardı
 | Satış adedi tabloda tutulmaz | `order_items` toplamından hesaplanır; `sold` gibi tutarsız olabilecek kopya alan yoktur. |
 | `authors`/`categories` → `books` FK `RESTRICT` | Kitabı olan yazar/kategori silinemez. |
 | `orders.status` enum | Akış: pending → shipped → delivered; pending/shipped → cancelled. |
+| `coupons` / `orders.coupon_id` `SET NULL` | Kupon silinse de siparişteki `coupon_code` ve `discount_amount` kalır. Kupon kullanım sayısı saklanmaz; iptal edilmeyen siparişlerden hesaplanır. |
+| `order_status_histories` | Her durum değişikliği (kim, ne zaman, önceki/yeni durum, not) tek satır; `orders.status` yalnızca güncel durumu tutar. Sipariş silinirse çizelgesi de silinir (`CASCADE`). |
+| `settings` (anahtar/değer) | Yönetici panelinden değişen ayarlar (örn. `low_stock_threshold`). |
 | `activity_logs.user_id` `SET NULL` | Kullanıcı silinse de denetim kaydı korunur. |
 | `favorites` bileşik PK, `reviews (user_id, book_id)` unique | Aynı kitap iki kez favorilenemez / iki kez yorumlanamaz. |
 

@@ -3,7 +3,7 @@
  * fonksiyonları kullanır. API yanıtları burada arayüzün kullandığı tiplere çevrilir.
  */
 import { api, tokenStore } from './api'
-import type { AuthUser, Author, Book, Category, Order, OrderStatus } from './store/types'
+import type { AuthUser, Author, Book, Category, Order, OrderEvent, OrderStatus } from './store/types'
 
 // ---------- Ortak ----------
 
@@ -70,7 +70,7 @@ export const authApi = {
 
 interface ApiBook {
   id: number; title: string; isbn: string | null; price: number; stock: number
-  cover_image: string | null; description: string | null; is_active: boolean
+  cover_image: string | null; description: string | null; is_active: boolean; deleted_at?: string | null
   author?: { id: number; name: string }; category?: { id: number; name: string }
   sold?: number; average_rating?: number | null; reviews_count?: number
 }
@@ -95,7 +95,7 @@ export const mapBook = (b: ApiBook): Book => ({
 
 export interface BookInput {
   title: string; price: string; stock: string; isbn: string; description: string
-  author_id: string; category_id: string; cover?: File | null
+  author_id: string; category_id: string; cover?: File | null; is_active?: boolean
 }
 
 /** Dosya yüklemesi olabileceği için FormData ile gönderilir (güncellemede `_method=PUT`). */
@@ -108,6 +108,7 @@ function bookFormData(input: BookInput, method?: 'PUT'): FormData {
   fd.set('category_id', input.category_id)
   fd.set('isbn', input.isbn)
   fd.set('description', input.description)
+  if (input.is_active !== undefined) fd.set('is_active', input.is_active ? '1' : '0')
   if (input.cover) fd.set('cover', input.cover)
   if (method) fd.set('_method', method)
   return fd
@@ -129,6 +130,12 @@ export const booksApi = {
     return mapBook((await api<{ data: ApiBook }>(`/admin/books/${id}`, { method: 'POST', body: bookFormData(input, 'PUT') })).data)
   },
   remove: (id: string) => api<void>(`/admin/books/${id}`, { method: 'DELETE' }),
+  /** Silinmiş (soft delete) kitaplar; geri getirilebilir. */
+  async listDeleted(): Promise<Book[]> {
+    const all = await fetchAllPages<ApiBook>('/admin/books', { with_trashed: true })
+    return all.filter((b) => b.deleted_at).map(mapBook)
+  },
+  restore: (id: string) => api(`/admin/books/${id}/restore`, { method: 'POST' }),
 }
 
 export const categoriesApi = {
@@ -190,6 +197,11 @@ export const reviewsApi = {
 interface ApiOrder {
   id: number; order_number: string; status: OrderStatus
   subtotal: number; shipping_fee: number; total: number; shipping_address: string; created_at: string
+  coupon_code?: string | null; discount_amount?: number
+  timeline?: {
+    id: number; status: OrderStatus; from_status: OrderStatus | null; note: string | null
+    actor_role: 'customer' | 'admin' | null; actor_name: string | null; created_at: string
+  }[]
   customer?: { id: number; name: string; email: string }
   items?: { book_id: number; title: string | null; author: string | null; cover_image: string | null; quantity: number; unit_price: number }[]
 }
@@ -201,7 +213,13 @@ export const mapOrder = (o: ApiOrder, fallbackName = ''): Order => ({
   total: o.total,
   subtotal: o.subtotal,
   shippingFee: o.shipping_fee,
+  couponCode: o.coupon_code ?? null,
+  discountAmount: o.discount_amount ?? 0,
   shippingAddress: o.shipping_address,
+  timeline: (o.timeline ?? []).map((e): OrderEvent => ({
+    id: e.id, status: e.status, fromStatus: e.from_status, note: e.note,
+    actorRole: e.actor_role, actorName: e.actor_name, at: e.created_at,
+  })),
   status: o.status,
   customerName: o.customer?.name ?? fallbackName,
   customerEmail: o.customer?.email ?? '',
@@ -219,10 +237,14 @@ export const ordersApi = {
   async mine(customerName: string): Promise<Order[]> {
     return (await fetchAllPages<ApiOrder>('/orders')).map((o) => mapOrder(o, customerName))
   },
-  async place(items: { book_id: string; quantity: number }[], shippingAddress: string, customerName: string): Promise<Order> {
+  async place(items: { book_id: string; quantity: number }[], shippingAddress: string, customerName: string, couponCode?: string): Promise<Order> {
     const res = await api<{ data: ApiOrder }>('/orders', {
       method: 'POST',
-      body: { items: items.map((i) => ({ book_id: Number(i.book_id), quantity: i.quantity })), shipping_address: shippingAddress },
+      body: {
+        items: items.map((i) => ({ book_id: Number(i.book_id), quantity: i.quantity })),
+        shipping_address: shippingAddress,
+        ...(couponCode ? { coupon_code: couponCode } : {}),
+      },
     })
     return mapOrder(res.data, customerName)
   },
@@ -233,9 +255,112 @@ export const ordersApi = {
   async listAdmin(): Promise<Order[]> {
     return (await fetchAllPages<ApiOrder>('/admin/orders')).map((o) => mapOrder(o))
   },
-  async updateStatus(dbId: string, status: OrderStatus): Promise<Order> {
-    return mapOrder((await api<{ data: ApiOrder }>(`/admin/orders/${dbId}/status`, { method: 'PATCH', body: { status } })).data)
+  async updateStatus(dbId: string, status: OrderStatus, note?: string): Promise<Order> {
+    return mapOrder((await api<{ data: ApiOrder }>(`/admin/orders/${dbId}/status`, {
+      method: 'PATCH', body: { status, ...(note?.trim() ? { note: note.trim() } : {}) },
+    })).data)
   },
+}
+
+// ---------- Kuponlar ----------
+
+export type CouponType = 'percent' | 'fixed'
+export type CouponStatus = 'active' | 'inactive' | 'scheduled' | 'expired' | 'exhausted'
+
+export interface Coupon {
+  id: number; code: string; description: string | null; type: CouponType; value: number
+  min_order_amount: number; max_discount: number | null; usage_limit: number | null; per_user_limit: number
+  first_order_only: boolean
+  starts_at: string | null; expires_at: string | null; is_active: boolean
+  used_count: number; status: CouponStatus
+}
+
+export interface CouponInput {
+  code: string; description: string; type: CouponType; value: string
+  min_order_amount: string; max_discount: string; usage_limit: string; per_user_limit: string
+  starts_at: string; expires_at: string; is_active: boolean; first_order_only: boolean
+}
+
+/** Sepet için kupon önizlemesi (tutarlar backend'de hesaplanır). */
+export interface CouponPreview {
+  coupon: Coupon; subtotal: number; discount: number; shipping_fee: number; total: number
+}
+
+/** Boş form alanlarını `null` yapar; tarih/sayı alanları API'nin beklediği biçime gelir. */
+function couponBody(input: CouponInput) {
+  const num = (v: string) => (v.trim() === '' ? null : Number(v))
+  return {
+    code: input.code.trim(),
+    description: input.description.trim() || null,
+    type: input.type,
+    value: Number(input.value),
+    min_order_amount: num(input.min_order_amount),
+    max_discount: input.type === 'percent' ? num(input.max_discount) : null,
+    usage_limit: num(input.usage_limit),
+    per_user_limit: num(input.per_user_limit),
+    // Tarayıcı yerel saati → mutlak zaman (ISO); sunucu saat diliminden bağımsız doğru yorumlanır.
+    starts_at: input.starts_at ? new Date(input.starts_at).toISOString() : null,
+    expires_at: input.expires_at ? new Date(input.expires_at).toISOString() : null,
+    is_active: input.is_active,
+    first_order_only: input.first_order_only,
+  }
+}
+
+export const couponsApi = {
+  // Müşteri
+  async listAvailable(): Promise<Coupon[]> {
+    return (await api<{ data: Coupon[] }>('/coupons')).data
+  },
+  async preview(code: string, items: { book_id: string; quantity: number }[]): Promise<CouponPreview> {
+    return (await api<{ data: CouponPreview }>('/coupons/validate', {
+      method: 'POST',
+      body: { coupon_code: code, items: items.map((i) => ({ book_id: Number(i.book_id), quantity: i.quantity })) },
+    })).data
+  },
+  // Yönetici
+  async listAdmin(): Promise<Coupon[]> {
+    return (await fetchAllPages<Coupon>('/admin/coupons'))
+  },
+  async create(input: CouponInput): Promise<Coupon> {
+    return (await api<{ data: Coupon }>('/admin/coupons', { method: 'POST', body: couponBody(input) })).data
+  },
+  async update(id: number, input: CouponInput): Promise<Coupon> {
+    return (await api<{ data: Coupon }>(`/admin/coupons/${id}`, { method: 'PUT', body: couponBody(input) })).data
+  },
+  remove: (id: number) => api<void>(`/admin/coupons/${id}`, { method: 'DELETE' }),
+}
+
+// ---------- Ayarlar (yönetici) ----------
+
+export interface AppSettings { low_stock_threshold: number }
+
+export const settingsApi = {
+  get: async () => (await api<{ data: AppSettings }>('/admin/settings')).data,
+  update: async (input: AppSettings) => (await api<{ data: AppSettings }>('/admin/settings', { method: 'PUT', body: input })).data,
+}
+
+// ---------- Yorumlar (yönetici) ----------
+
+export interface AdminReview {
+  id: number; rating: number; comment: string | null; created_at: string
+  book: { id: number; title: string; author: string | null; is_deleted: boolean } | null
+  user: { id: number; name: string; email: string } | null
+}
+export interface ReviewSummary {
+  total: number; average_rating: number | null; books_reviewed: number; distribution: Record<string, number>
+}
+export interface ReviewedBook {
+  id: number; title: string; author: string | null; is_deleted: boolean
+  reviews_count: number; average_rating: number; last_review_at: string | null
+}
+
+export const adminReviewsApi = {
+  list: (query: { search?: string; rating?: number; book_id?: number; page?: number }) =>
+    api<Paginated<AdminReview>>('/admin/reviews', { query: { ...query, per_page: 10 } }),
+  summary: async () => (await api<{ data: ReviewSummary }>('/admin/reviews/summary')).data,
+  books: (query: { search?: string; page?: number }) =>
+    api<Paginated<ReviewedBook>>('/admin/reviews/books', { query: { ...query, per_page: 10 } }),
+  remove: (id: number) => api<void>(`/admin/reviews/${id}`, { method: 'DELETE' }),
 }
 
 // ---------- Kullanıcı yönetimi (yönetici) ----------
@@ -264,18 +389,26 @@ export const usersApi = {
     return mapManagedUser((await api<{ data: ApiUser }>(`/admin/users/${id}`, { method: 'PUT', body: input })).data)
   },
   remove: (id: string) => api<void>(`/admin/users/${id}`, { method: 'DELETE' }),
+  /** Silinmiş (soft delete) kullanıcılar; geri getirilebilir. */
+  async listDeleted(): Promise<ManagedUser[]> {
+    const all = await fetchAllPages<ApiUser>('/admin/users', { with_trashed: true })
+    return all.filter((u) => u.deleted_at).map(mapManagedUser)
+  },
+  restore: (id: string) => api(`/admin/users/${id}/restore`, { method: 'POST' }),
 }
 
 // ---------- Raporlar (yalnızca gelir ve satış) ----------
 
 export interface ReportSummary {
   total_revenue: number; total_orders: number; pending_orders: number; books_sold: number
-  total_books: number; total_stock: number; low_stock_count: number; customers: number
+  total_books: number; total_stock: number; low_stock_count: number; out_of_stock_count: number
+  low_stock_threshold: number; customers: number
 }
 export interface SalesPoint { period: string; revenue: number; orders: number }
 export interface TopBook { book_id: number; title: string; quantity_sold: number; revenue: number }
 export interface CategorySale { category_id: number; name: string; quantity_sold: number; revenue: number }
-export interface LowStockBook { id: number; title: string; stock: number }
+export interface LowStockBook { id: number; title: string; stock: number; author: string | null }
+export interface LowStockReport { books: LowStockBook[]; threshold: number }
 
 export const reportsApi = {
   summary: async () => (await api<{ data: ReportSummary }>('/admin/reports/summary')).data,
@@ -283,7 +416,10 @@ export const reportsApi = {
     (await api<{ data: SalesPoint[] }>('/admin/reports/sales', { query: { period, count } })).data,
   topBooks: async (limit = 10) => (await api<{ data: TopBook[] }>('/admin/reports/top-books', { query: { limit } })).data,
   categories: async () => (await api<{ data: CategorySale[] }>('/admin/reports/categories')).data,
-  lowStock: async () => (await api<{ data: LowStockBook[] }>('/admin/reports/low-stock')).data,
+  lowStock: async (): Promise<LowStockReport> => {
+    const res = await api<{ data: LowStockBook[]; meta: { threshold: number } }>('/admin/reports/low-stock')
+    return { books: res.data, threshold: res.meta.threshold }
+  },
 }
 
 // ---------- İşlem kayıtları ----------

@@ -2,7 +2,7 @@
 
 import {
   LayoutDashboard, BookCopy, ShoppingBag, BarChart2,
-  TrendingUp, Settings, LogOut, BookOpen, Users, ClipboardList, Tags
+  TrendingUp, Settings, LogOut, BookOpen, Users, ClipboardList, Tags, Ticket, MessageSquare
 } from 'lucide-react'
 import { useApp } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -13,6 +13,8 @@ const menuItems = [
   { id: 'kategori-yazar', label: 'Kategori ve Yazarlar', icon: Tags },
   { id: 'kullanici-yonetimi', label: 'Kullanıcılar', icon: Users },
   { id: 'siparisler', label: 'Siparişler', icon: ShoppingBag },
+  { id: 'kuponlar', label: 'Kuponlar', icon: Ticket },
+  { id: 'yorumlar', label: 'Yorumlar', icon: MessageSquare },
   { id: 'raporlar', label: 'Satış Raporları', icon: BarChart2 },
   { id: 'gelir', label: 'Gelir Raporu', icon: TrendingUp },
   { id: 'islem-kayitlari', label: 'İşlem Kayıtları', icon: ClipboardList },

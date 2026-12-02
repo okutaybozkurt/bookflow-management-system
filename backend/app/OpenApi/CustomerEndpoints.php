@@ -108,4 +108,17 @@ final class CustomerEndpoints
         responses: [new OA\Response(response: 200, description: 'İptal edildi', content: new OA\JsonContent(properties: [new OA\Property(property: 'data', ref: '#/components/schemas/Order')])), new OA\Response(response: 403, ref: '#/components/responses/Forbidden'), new OA\Response(response: 409, ref: '#/components/responses/Conflict'), new OA\Response(response: 404, ref: '#/components/responses/NotFound'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized')]
     )]
     public function cancelOrder() {}
+
+    #[OA\Post(
+        path: '/coupons/validate',
+        summary: 'Sepet için kupon önizlemesi (indirim, kargo, toplam)',
+        security: [['bearerAuth' => []]],
+        tags: ['Kuponlar'],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['coupon_code', 'items'], properties: [
+            new OA\Property(property: 'coupon_code', type: 'string', example: 'HOSGELDIN10'),
+            new OA\Property(property: 'items', type: 'array', items: new OA\Items(properties: [new OA\Property(property: 'book_id', type: 'integer'), new OA\Property(property: 'quantity', type: 'integer')])),
+        ])),
+        responses: [new OA\Response(response: 200, description: 'Geçerli kupon: subtotal, discount, shipping_fee, total'), new OA\Response(response: 422, ref: '#/components/responses/ValidationError'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized')]
+    )]
+    public function validateCoupon() {}
 }

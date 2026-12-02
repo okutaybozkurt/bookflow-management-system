@@ -2,6 +2,7 @@
 
 import { Globe } from 'lucide-react'
 import { useApp } from '@/lib/store'
+import AdminNotifications from './AdminNotifications'
 
 export default function AdminHeader() {
   const { setIsAdminView, userName } = useApp()
@@ -9,6 +10,7 @@ export default function AdminHeader() {
   return (
     <header className="h-14 bg-white border-b border-border flex items-center px-6 gap-4 shrink-0">
       <div className="ml-auto flex items-center gap-4">
+        <AdminNotifications />
         {/* Siteye Dön Butonu (Önemli: Admin ile Müşteri arasında köprü) */}
         <button 
           onClick={() => setIsAdminView(false)}

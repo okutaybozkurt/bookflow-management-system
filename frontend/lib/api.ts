@@ -50,7 +50,10 @@ interface RequestOptions {
 function buildUrl(path: string, query?: Query) {
   const url = new URL(`${API_URL}${path.startsWith('/') ? path : `/${path}`}`)
   Object.entries(query ?? {}).forEach(([k, v]) => {
-    if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v))
+    if (v !== undefined && v !== null && v !== '') {
+      const val = typeof v === 'boolean' ? (v ? '1' : '0') : String(v)
+      url.searchParams.set(k, val)
+    }
   })
   return url.toString()
 }

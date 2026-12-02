@@ -14,7 +14,8 @@ class Order extends Model
 
     protected $fillable = [
         'order_number', 'user_id', 'status', 'subtotal',
-        'shipping_fee', 'total', 'shipping_address',
+        'shipping_fee', 'coupon_id', 'coupon_code', 'discount_amount',
+        'total', 'shipping_address',
     ];
 
     protected function casts(): array
@@ -23,6 +24,7 @@ class Order extends Model
             'status' => OrderStatus::class,
             'subtotal' => 'decimal:2',
             'shipping_fee' => 'decimal:2',
+            'discount_amount' => 'decimal:2',
             'total' => 'decimal:2',
         ];
     }
@@ -35,5 +37,16 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(Coupon::class);
+    }
+
+    /** Durum çizelgesi (en eski → en yeni). */
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(OrderStatusHistory::class)->orderBy('id');
     }
 }

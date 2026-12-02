@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Plus, Search, Edit2, Trash2, Loader2 } from 'lucide-react'
+import { Plus, Search, Edit2, Trash2, Loader2, RotateCcw } from 'lucide-react'
 import { useApp } from '@/lib/store'
 import { ApiError, errorMessage } from '@/lib/api'
 import { usersApi, type ManagedUser } from '@/lib/services'
@@ -21,10 +21,18 @@ export default function KullaniciYonetimi() {
   const [searchTerm, setSearchTerm] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
+  // Silinmiş kullanıcılar ayrı bir görünümdedir ve geri getirilebilir.
+  const [showDeleted, setShowDeleted] = useState(false)
+  const [deletedUsers, setDeletedUsers] = useState<ManagedUser[]>([])
 
   const load = useCallback(async () => {
     try {
-      setUsers(await usersApi.list())
+      const [active, deleted] = await Promise.all([
+        usersApi.list(),
+        usersApi.listDeleted().catch(() => [] as ManagedUser[]),
+      ])
+      setUsers(active)
+      setDeletedUsers(deleted)
     } catch (error) {
       addToast(errorMessage(error, 'Kullanıcılar yüklenemedi.'), 'error')
     } finally {
@@ -34,7 +42,7 @@ export default function KullaniciYonetimi() {
 
   useEffect(() => { load() }, [load])
 
-  const filteredUsers = users.filter(
+  const filteredUsers = (showDeleted ? deletedUsers : users).filter(
     (user) =>
       user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       user.email.toLowerCase().includes(searchTerm.toLowerCase())
@@ -68,6 +76,16 @@ export default function KullaniciYonetimi() {
       setFormError(error instanceof ApiError ? error.message : errorMessage(error))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleRestore = async (user: ManagedUser) => {
+    try {
+      await usersApi.restore(user.id)
+      addToast(`${user.name} geri getirildi.`, 'success')
+      await load()
+    } catch (error) {
+      addToast(errorMessage(error, 'Kullanıcı geri getirilemedi.'), 'error')
     }
   }
 
@@ -111,7 +129,7 @@ export default function KullaniciYonetimi() {
         <div>
           <h1 className="text-xl font-bold text-foreground">Kullanıcı Yönetimi</h1>
           <p className="text-sm text-muted-foreground">
-            {loading ? 'Yükleniyor...' : `${users.length} kullanıcı listeleniyor`}
+            {loading ? 'Yükleniyor...' : showDeleted ? `${deletedUsers.length} silinmiş kullanıcı` : `${users.length} kullanıcı listeleniyor`}
           </p>
         </div>
         <button
@@ -124,15 +142,23 @@ export default function KullaniciYonetimi() {
       </div>
 
       {/* Search */}
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <input
-          type="text"
-          placeholder="Kullanıcı ara..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full pl-9 pr-4 py-2 border border-border rounded-lg text-sm outline-none focus:border-primary"
-        />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="Kullanıcı ara..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-9 pr-4 py-2 border border-border rounded-lg text-sm outline-none focus:border-primary"
+          />
+        </div>
+        <button
+          onClick={() => setShowDeleted((v) => !v)}
+          className={`flex items-center gap-1.5 px-3 py-2 border rounded-lg text-xs font-semibold transition-colors ${showDeleted ? 'bg-foreground text-background border-foreground' : 'bg-white border-border text-muted-foreground hover:bg-muted'}`}
+        >
+          <RotateCcw className="w-3.5 h-3.5" /> {showDeleted ? 'Aktif kullanıcılara dön' : 'Silinenleri göster'}
+        </button>
       </div>
 
       {/* Table */}
@@ -150,7 +176,7 @@ export default function KullaniciYonetimi() {
           </thead>
           <tbody>
             {!loading && filteredUsers.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">Kullanıcı bulunamadı.</td></tr>
+              <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">{showDeleted ? 'Silinmiş kullanıcı yok.' : 'Kullanıcı bulunamadı.'}</td></tr>
             )}
             {filteredUsers.map((user) => (
               <tr key={user.id} className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors">
@@ -172,6 +198,13 @@ export default function KullaniciYonetimi() {
                 <td className="px-4 py-3 text-sm text-muted-foreground hidden sm:table-cell">{user.createdAt.slice(0, 10)}</td>
                 <td className="px-4 py-3 text-sm text-muted-foreground text-right hidden md:table-cell">{user.ordersCount}</td>
                 <td className="px-4 py-3">
+                  {showDeleted ? (
+                    <div className="flex justify-center">
+                      <button onClick={() => handleRestore(user)} className="flex items-center gap-1.5 text-xs font-semibold text-primary border border-primary/30 hover:bg-primary/10 px-3 py-1.5 rounded-md transition-colors">
+                        <RotateCcw className="w-3.5 h-3.5" /> Geri Getir
+                      </button>
+                    </div>
+                  ) : (
                   <div className="flex items-center justify-center gap-1">
                     <button
                       onClick={() => handleEdit(user)}
@@ -188,6 +221,7 @@ export default function KullaniciYonetimi() {
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
+                  )}
                 </td>
               </tr>
             ))}

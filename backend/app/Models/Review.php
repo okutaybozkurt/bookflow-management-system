@@ -21,6 +21,13 @@ class Review extends Model
 
     public function book(): BelongsTo
     {
-        return $this->belongsTo(Book::class);
+        /** Kitap sonradan silinse (soft delete) bile yorum geçmişi yönetici panelinde görünür kalır. */
+        return $this->belongsTo(Book::class)->withTrashed();
+    }
+
+    /** İşlem kayıtlarında gösterilecek ad: "Kitap adı (4/5)". */
+    public function activityLabel(): string
+    {
+        return ($this->book?->title ?? 'Kitap #'.$this->book_id)." ({$this->rating}/5)";
     }
 }

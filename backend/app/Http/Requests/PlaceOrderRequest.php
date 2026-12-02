@@ -18,6 +18,7 @@ class PlaceOrderRequest extends FormRequest
             'items.*.book_id' => ['required', 'integer', 'distinct', 'exists:books,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:99'],
             'shipping_address' => ['required', 'string', 'min:10', 'max:500'],
+            'coupon_code' => ['nullable', 'string', 'max:30'],
         ];
     }
 

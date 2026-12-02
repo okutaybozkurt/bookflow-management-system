@@ -17,7 +17,12 @@ use Illuminate\Support\Facades\DB;
  */
 class ReportService
 {
-    public const LOW_STOCK_THRESHOLD = 5;
+    public function __construct(private readonly SettingService $settings) {}
+
+    public function lowStockThreshold(): int
+    {
+        return $this->settings->lowStockThreshold();
+    }
 
     public function summary(): array
     {
@@ -30,7 +35,9 @@ class ReportService
             'books_sold' => (int) OrderItem::whereHas('order', fn ($q) => $q->where('status', '!=', 'cancelled'))->sum('quantity'),
             'total_books' => Book::count(),
             'total_stock' => (int) Book::sum('stock'),
-            'low_stock_count' => Book::lowStock(self::LOW_STOCK_THRESHOLD)->count(),
+            'low_stock_count' => Book::active()->lowStock($this->lowStockThreshold())->count(),
+            'out_of_stock_count' => Book::active()->where('stock', 0)->count(),
+            'low_stock_threshold' => $this->lowStockThreshold(),
             'customers' => User::where('role', UserRole::Customer)->count(),
         ];
     }
@@ -63,7 +70,7 @@ class ReportService
             });
 
         return $buckets->map(fn ($b, $key) => [
-            'period' => $key, 'revenue' => round($b['revenue'], 2), 'orders' => $b['orders'],
+            'period' => (string) $key, 'revenue' => round($b['revenue'], 2), 'orders' => $b['orders'],
         ])->values();
     }
 
@@ -101,7 +108,12 @@ class ReportService
 
     public function lowStock(): Collection
     {
-        return Book::lowStock(self::LOW_STOCK_THRESHOLD)->where('is_active', true)
-            ->orderBy('stock')->limit(50)->get(['id', 'title', 'stock']);
+        return Book::active()->lowStock($this->lowStockThreshold())
+            ->with('author:id,name')
+            ->orderBy('stock')->orderBy('title')->limit(100)
+            ->get(['id', 'title', 'stock', 'author_id'])
+            ->map(fn (Book $b) => [
+                'id' => $b->id, 'title' => $b->title, 'stock' => $b->stock, 'author' => $b->author?->name,
+            ]);
     }
 }

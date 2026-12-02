@@ -13,9 +13,9 @@ export interface FaqContext {
 
 export const QUICK_QUESTIONS = [
   'Kargom nerede?',
+  'Kupon nasıl kullanılır?',
   'Kargo ücreti ne kadar?',
   'Siparişimi nasıl iptal ederim?',
-  'Ödeme nasıl yapılır?',
 ]
 
 /** Türkçe karakterleri sadeleştirip küçük harfe çevirir: "Şifre" → "sifre". */
@@ -80,6 +80,16 @@ export function answerQuestion(question: string, ctx: FaqContext): string {
   // Sipariş / kargo durumu
   if (has(q, 'kargom', 'siparisim nerede', 'siparis durum', 'kargo durum', 'kargo takip', 'siparisim ne zaman', 'siparislerim')) {
     return orderStatusAnswer(ctx)
+  }
+
+  // İndirim Kuponu
+  if (has(q, 'kupon', 'indirim kod', 'promosyon', 'kampanya kod')) {
+    return 'Sepet sayfasında yer alan "İndirim Kuponu" alanına kupon kodunuzu girip "Uygula" butonuna basarak indirimden yararlanabilirsiniz. İndirim tutarı ve güncel sepet toplamı anında ekrana yansıtılır.'
+  }
+
+  // Sipariş Takibi
+  if (has(q, 'siparis takip', 'kargo takip', 'adim adim', 'takip et')) {
+    return 'Hesabım > Siparişlerim sayfasında yer alan her siparişin altındaki "Sipariş Takibi" butonuna tıklayarak siparişinizin onay, kargo ve teslimat adımlarını tarih, saat ve mağaza notlarıyla birlikte zaman çizelgesi üzerinden inceleyebilirsiniz.'
   }
 
   // Kargo ücreti

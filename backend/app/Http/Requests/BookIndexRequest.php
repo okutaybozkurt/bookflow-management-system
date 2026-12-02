@@ -11,6 +11,17 @@ class BookIndexRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        foreach (['with_trashed', 'in_stock', 'is_active'] as $key) {
+            if ($this->has($key)) {
+                $this->merge([
+                    $key => filter_var($this->{$key}, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE),
+                ]);
+            }
+        }
+    }
+
     public function rules(): array
     {
         return [

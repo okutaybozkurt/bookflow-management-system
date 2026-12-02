@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UserIndexRequest;
 use App\Http\Requests\Admin\UserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
@@ -16,15 +17,8 @@ class UserController extends Controller
 {
     public function __construct(private readonly UserService $users) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(UserIndexRequest $request): AnonymousResourceCollection
     {
-        $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-            'role' => ['nullable', 'in:customer,admin'],
-            'with_trashed' => ['nullable', 'boolean'],
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
-        ]);
-
         $users = User::query()
             ->when($request->boolean('with_trashed'), fn ($q) => $q->withTrashed())
             ->when($request->role, fn ($q, $r) => $q->where('role', $r))

@@ -25,6 +25,10 @@ export default function BookDetailPage() {
   const reviewCount = book.reviewsCount
 
   const handleAddToCart = () => {
+    if (book.stock <= 0) {
+      addToast('Bu kitap şu an stokta yok.', 'error')
+      return
+    }
     addToCart(book)
     addToast(`"${book.title}" sepete eklendi!`, 'success')
     setAddedToCart(true)

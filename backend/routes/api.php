@@ -2,14 +2,18 @@
 
 use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AdminOrderController;
+use App\Http\Controllers\Api\AdminReviewController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AuthorController;
 use App\Http\Controllers\Api\BookController;
+use App\Http\Controllers\Api\AdminCouponController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\CouponController;
 use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ReviewController;
+use App\Http\Controllers\Api\SettingController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -43,6 +47,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('orders', [OrderController::class, 'store']);
     Route::get('orders/{order}', [OrderController::class, 'show']);
     Route::post('orders/{order}/cancel', [OrderController::class, 'cancel']);
+
+    Route::get('coupons', [CouponController::class, 'index']);
+    Route::post('coupons/validate', [CouponController::class, 'validateCode'])->middleware('throttle:30,1');
 });
 
 // --- Yönetici ---
@@ -72,6 +79,16 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
         Route::get('categories', [ReportController::class, 'categories']);
         Route::get('low-stock', [ReportController::class, 'lowStock']);
     });
+
+    Route::get('reviews', [AdminReviewController::class, 'index']);
+    Route::get('reviews/summary', [AdminReviewController::class, 'summary']);
+    Route::get('reviews/books', [AdminReviewController::class, 'books']);
+    Route::delete('reviews/{review}', [AdminReviewController::class, 'destroy']);
+
+    Route::apiResource('coupons', AdminCouponController::class)->except(['show']);
+
+    Route::get('settings', [SettingController::class, 'show']);
+    Route::put('settings', [SettingController::class, 'update']);
 
     Route::get('activity-logs', [ActivityLogController::class, 'index']);
 });

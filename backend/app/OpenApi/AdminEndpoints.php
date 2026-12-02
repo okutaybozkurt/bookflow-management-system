@@ -217,7 +217,7 @@ final class AdminEndpoints
         security: [['bearerAuth' => []]],
         tags: ['Yönetici - Siparişler'],
         parameters: [new OA\Parameter(name: 'order', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['status'], properties: [new OA\Property(property: 'status', type: 'string', example: 'shipped')])),
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['status'], properties: [new OA\Property(property: 'status', type: 'string', example: 'shipped'), new OA\Property(property: 'note', type: 'string', nullable: true, example: 'Takip no: 1234567890')])),
         responses: [new OA\Response(response: 200, description: 'Güncellendi', content: new OA\JsonContent(properties: [new OA\Property(property: 'data', ref: '#/components/schemas/Order')])), new OA\Response(response: 409, ref: '#/components/responses/Conflict'), new OA\Response(response: 404, ref: '#/components/responses/NotFound'), new OA\Response(response: 422, ref: '#/components/responses/ValidationError'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
     )]
     public function updateOrderStatus() {}
@@ -278,4 +278,74 @@ final class AdminEndpoints
         responses: [new OA\Response(response: 200, description: 'Kayıt listesi'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
     )]
     public function activityLogs() {}
+
+    #[OA\Get(
+        path: '/admin/coupons',
+        summary: 'Kuponları listele (kullanım sayısı ve durumla)',
+        security: [['bearerAuth' => []]],
+        tags: ['Yönetici - Kuponlar'],
+        parameters: [new OA\Parameter(name: 'search', in: 'query', schema: new OA\Schema(type: 'string'))],
+        responses: [new OA\Response(response: 200, description: 'Kupon listesi'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
+    )]
+    public function coupons() {}
+
+    #[OA\Post(
+        path: '/admin/coupons',
+        summary: 'Kupon oluştur',
+        security: [['bearerAuth' => []]],
+        tags: ['Yönetici - Kuponlar'],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['code', 'type', 'value'], properties: [
+            new OA\Property(property: 'code', type: 'string', example: 'HOSGELDIN10'),
+            new OA\Property(property: 'type', type: 'string', enum: ['percent', 'fixed']),
+            new OA\Property(property: 'value', type: 'number', example: 10),
+            new OA\Property(property: 'min_order_amount', type: 'number', example: 0),
+            new OA\Property(property: 'max_discount', type: 'number', nullable: true),
+            new OA\Property(property: 'usage_limit', type: 'integer', nullable: true),
+            new OA\Property(property: 'per_user_limit', type: 'integer', example: 1),
+            new OA\Property(property: 'starts_at', type: 'string', format: 'date-time', nullable: true),
+            new OA\Property(property: 'expires_at', type: 'string', format: 'date-time', nullable: true),
+            new OA\Property(property: 'is_active', type: 'boolean', example: true),
+        ])),
+        responses: [new OA\Response(response: 201, description: 'Oluşturuldu'), new OA\Response(response: 422, ref: '#/components/responses/ValidationError'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
+    )]
+    public function createCoupon() {}
+
+    #[OA\Put(
+        path: '/admin/coupons/{coupon}',
+        summary: 'Kuponu güncelle',
+        security: [['bearerAuth' => []]],
+        tags: ['Yönetici - Kuponlar'],
+        parameters: [new OA\Parameter(name: 'coupon', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
+        responses: [new OA\Response(response: 200, description: 'Güncellendi'), new OA\Response(response: 404, ref: '#/components/responses/NotFound'), new OA\Response(response: 422, ref: '#/components/responses/ValidationError'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
+    )]
+    public function updateCoupon() {}
+
+    #[OA\Delete(
+        path: '/admin/coupons/{coupon}',
+        summary: 'Kuponu sil (siparişte kullanılmışsa 409)',
+        security: [['bearerAuth' => []]],
+        tags: ['Yönetici - Kuponlar'],
+        parameters: [new OA\Parameter(name: 'coupon', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
+        responses: [new OA\Response(response: 204, description: 'Silindi'), new OA\Response(response: 409, ref: '#/components/responses/Conflict'), new OA\Response(response: 404, ref: '#/components/responses/NotFound'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
+    )]
+    public function deleteCoupon() {}
+
+    #[OA\Get(
+        path: '/admin/settings',
+        summary: 'Mağaza ayarları (düşük stok eşiği)',
+        security: [['bearerAuth' => []]],
+        tags: ['Yönetici - Ayarlar'],
+        responses: [new OA\Response(response: 200, description: 'Ayarlar'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
+    )]
+    public function settings() {}
+
+    #[OA\Put(
+        path: '/admin/settings',
+        summary: 'Mağaza ayarlarını güncelle',
+        security: [['bearerAuth' => []]],
+        tags: ['Yönetici - Ayarlar'],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['low_stock_threshold'], properties: [new OA\Property(property: 'low_stock_threshold', type: 'integer', example: 5)])),
+        responses: [new OA\Response(response: 200, description: 'Güncellendi'), new OA\Response(response: 422, ref: '#/components/responses/ValidationError'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
+    )]
+    public function updateSettings() {}
 }

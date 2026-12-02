@@ -10,8 +10,8 @@ const ACTIONS: Record<string, string> = {
   registered: 'Kayıt', login: 'Giriş', logout: 'Çıkış', created: 'Ekleme', updated: 'Güncelleme',
   deleted: 'Silme', restored: 'Geri getirme', order_created: 'Sipariş', status_changed: 'Durum değişimi',
 }
-const SUBJECTS = ['Book', 'Category', 'Author', 'Order', 'User']
-const SUBJECT_LABEL: Record<string, string> = { Book: 'Kitap', Category: 'Kategori', Author: 'Yazar', Order: 'Sipariş', User: 'Kullanıcı' }
+const SUBJECTS = ['Book', 'Category', 'Author', 'Order', 'User', 'Coupon', 'Review']
+const SUBJECT_LABEL: Record<string, string> = { Book: 'Kitap', Category: 'Kategori', Author: 'Yazar', Order: 'Sipariş', User: 'Kullanıcı', Coupon: 'Kupon', Review: 'Yorum' }
 
 export default function AdminIslemKayitlari() {
   const [action, setAction] = useState('')

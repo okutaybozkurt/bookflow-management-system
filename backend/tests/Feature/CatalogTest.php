@@ -48,8 +48,8 @@ class CatalogTest extends TestCase
         Book::factory()->create(['title' => 'İnce Memed', 'author_id' => $author->id, 'price' => 50]);
         Book::factory()->create(['title' => 'Başka Kitap', 'category_id' => $cat->id, 'price' => 200]);
 
-        $this->getJson('/api/books?search=Yaşar')->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', 'İnce Memed');
-        $this->getJson('/api/books?search=Başka')->assertJsonCount(1, 'data');
+        $this->getJson('/api/books?' . http_build_query(['search' => 'Yaşar']))->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', 'İnce Memed');
+        $this->getJson('/api/books?' . http_build_query(['search' => 'Başka']))->assertJsonCount(1, 'data');
         $this->getJson("/api/books?category_id={$cat->id}")->assertJsonCount(1, 'data');
         $this->getJson('/api/books?min_price=100')->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', 'Başka Kitap');
         $this->getJson('/api/books?sort=price_desc')->assertJsonPath('data.0.title', 'Başka Kitap');

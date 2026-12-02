@@ -1,12 +1,15 @@
 'use client'
 
+import { useState } from 'react'
 import { useApp } from '@/lib/store'
-import { Package, ChevronRight, Clock, Truck, CheckCircle, XCircle } from 'lucide-react'
+import { Package, ChevronDown, ChevronUp, Clock, Truck, CheckCircle, XCircle, Ticket, MapPinned } from 'lucide-react'
 import Image from 'next/image'
 import ProfileForms from './ProfileForms'
+import OrderTimeline from '@/components/OrderTimeline'
 
 export default function ProfilePage() {
   const { orders, userName, userEmail, logout, setCustomerView, cancelOrder } = useApp()
+  const [trackingOpen, setTrackingOpen] = useState<string | null>(null)
 
   const statusConfig: Record<string, { label: string; icon: any; color: string; bg: string }> = {
     pending: { label: 'Beklemede', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
@@ -66,6 +69,7 @@ export default function ProfilePage() {
               {orders.map((order) => {
                 const status = statusConfig[order.status] || statusConfig.pending
                 const StatusIcon = status.icon
+                const isTracking = trackingOpen === order.dbId
 
                 return (
                   <div key={order.dbId} className="bg-white border border-border rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all">
@@ -106,9 +110,26 @@ export default function ProfilePage() {
                         ))}
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">
-                        <p className="text-[11px] text-muted-foreground max-w-md">
-                          <span className="font-semibold text-foreground">Teslimat adresi:</span> {order.shippingAddress}
-                        </p>
+                        <div className="text-[11px] text-muted-foreground max-w-md space-y-1">
+                          <p><span className="font-semibold text-foreground">Teslimat adresi:</span> {order.shippingAddress}</p>
+                          {order.couponCode && (
+                            <p className="flex items-center gap-1 text-green-700">
+                              <Ticket className="w-3 h-3" />
+                              <span className="font-semibold">{order.couponCode}</span> kuponu ile
+                              {' '}{order.discountAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} TL indirim
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setTrackingOpen(isTracking ? null : order.dbId)}
+                          aria-expanded={isTracking}
+                          className="flex items-center gap-1.5 text-xs font-bold text-primary hover:bg-primary/10 px-3 py-1.5 rounded-lg border border-primary/30 transition-colors"
+                        >
+                          <MapPinned className="w-3.5 h-3.5" />
+                          Sipariş Takibi
+                          {isTracking ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        </button>
                         {order.status === 'pending' && (
                           <button
                             onClick={() => confirm('Siparişiniz iptal edilsin mi?') && cancelOrder(order)}
@@ -117,7 +138,13 @@ export default function ProfilePage() {
                             Siparişi İptal Et
                           </button>
                         )}
+                        </div>
                       </div>
+                      {isTracking && (
+                        <div className="pt-4 border-t border-border">
+                          <OrderTimeline order={order} audience="customer" />
+                        </div>
+                      )}
                     </div>
                   </div>
                 )

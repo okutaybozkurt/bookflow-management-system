@@ -18,9 +18,10 @@ export default function ReportState({ loading, error }: { loading: boolean; erro
 const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara']
 
 /** "2026-03" → "Mar 26", "2026" → "2026" */
-export function periodLabel(period: string): string {
-  const [year, month] = period.split('-')
-  return month ? `${MONTHS[Number(month) - 1]} ${year.slice(2)}` : year
+export function periodLabel(period: string | number): string {
+  const str = String(period ?? '')
+  const [year, month] = str.split('-')
+  return month ? `${MONTHS[Number(month) - 1] ?? month} ${year.slice(2)}` : year
 }
 
 export const money = (v: number) => `₺${v.toLocaleString('tr-TR', { maximumFractionDigits: 0 })}`

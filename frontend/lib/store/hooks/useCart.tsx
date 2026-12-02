@@ -90,28 +90,32 @@ export function useCart(
     }
   }, [user, favoriteIds, addToast, setAuthModalOpen])
 
-  const createOrder = async (shippingAddress: string) => {
+  /** Sipariş oluşursa `true` döner (kupon hatasında sepet ve kupon alanı korunur). */
+  const createOrder = async (shippingAddress: string, couponCode?: string): Promise<boolean> => {
     if (!user) {
       addToast('Siparişi tamamlamak için lütfen giriş yapın.', 'info')
       setAuthModalOpen(true)
-      return
+      return false
     }
-    if (cartItems.length === 0) return
+    if (cartItems.length === 0) return false
 
     try {
       const order = await ordersApi.place(
         cartItems.map((i) => ({ book_id: i.id, quantity: i.quantity })),
         shippingAddress,
         user.name,
+        couponCode,
       )
       setOrders((prev) => [order, ...prev])
       setCartItems([])
       await refreshCatalog() // stok değişti
       addToast('Siparişiniz başarıyla oluşturuldu! 🎉', 'success')
       setCustomerView('profile')
+      return true
     } catch (error) {
       addToast(errorMessage(error, 'Sipariş oluşturulamadı.'), 'error')
       await refreshCatalog() // stok bilgisi eskimiş olabilir
+      return false
     }
   }
 

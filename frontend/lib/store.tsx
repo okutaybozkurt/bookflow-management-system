@@ -49,7 +49,7 @@ interface AppContextType {
   removeFromCart: (bookId: string) => void
   updateCartQty: (bookId: string, quantity: number) => void
   toggleFavorite: (bookId: string) => void
-  createOrder: (shippingAddress: string) => Promise<void>
+  createOrder: (shippingAddress: string, couponCode?: string) => Promise<boolean>
   cancelOrder: (order: Order) => Promise<void>
 
   // Vitrin araması (arama kutusundaki "Ara" ile uygulanır)

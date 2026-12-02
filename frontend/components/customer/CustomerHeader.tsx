@@ -3,7 +3,6 @@
 import { ShoppingCart as CartIcon, Heart as HeartIcon, User as UserIcon, LogOut as LogOutIcon, BookOpen as BookOpenIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useApp } from '@/lib/store'
-import { useState } from 'react'
 import AdvancedSearch from './AdvancedSearch'
 
 export default function CustomerHeader() {
