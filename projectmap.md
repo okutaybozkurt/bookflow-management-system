@@ -24,6 +24,13 @@ Projenin durumunu ve kalan işleri gösterir.
 - [x] Yönetici: dashboard, kitap / kullanıcı / sipariş yönetimi, raporlar, işlem kayıtları
 - [x] API hatalarının kullanıcıya gösterilmesi
 
+## 3b. Ek Özellikler (Tamamlandı ✅)
+- [x] Kupon sistemi: yüzde / sabit tutar, min. sepet, azami indirim, toplam ve kişi başı limit, tarih aralığı; sepette önizleme, siparişte sunucu doğrulaması; yönetici kupon paneli
+- [x] Sipariş takip zaman çizelgesi: her durum değişikliği kim/ne zaman/not ile kaydedilir; müşteri "Sipariş Takibi", yönetici sipariş detayında görür
+- [x] Düşük stok uyarısı: ayarlanabilir eşik, dashboard kartı, tükenen ayrımı, üst çubuk bildirim zili
+- [x] Yönetici **Yorumlar** sayfası: tüm yorumlar (arama, puan ve kitap filtresi, silme), kitaplara göre özet, puan dağılımı; silinen kitap/kullanıcıyı geri getirme
+- [x] Feature testleri: `AdminReviewTest`, `CouponTest`, `OrderTimelineTest`, `LowStockSettingsTest`
+
 ## 4. Teslim Öncesi (Sıradaki 📍)
 - [ ] Hocanın şart listesine karşı son kontrol (uyum tablosu)
 - [ ] Sunum: proje konusu ve teknoloji yığını (React + Laravel + MySQL) anlatımı
