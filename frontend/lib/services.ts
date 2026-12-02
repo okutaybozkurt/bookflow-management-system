@@ -71,6 +71,10 @@ export const authApi = {
 interface ApiBook {
   id: number; title: string; isbn: string | null; price: number; stock: number
   cover_image: string | null; description: string | null; is_active: boolean; deleted_at?: string | null
+  language?: string | null; publisher?: string | null; translator?: string | null
+  original_title?: string | null; binding_type?: string | null; paper_type?: string | null
+  dimensions?: string | null; page_count?: number | null; published_year?: number | null
+  edition_number?: number | null; first_edition_year?: number | null; product_code?: string | null
   author?: { id: number; name: string }; category?: { id: number; name: string }
   sold?: number; average_rating?: number | null; reviews_count?: number
 }
@@ -88,15 +92,41 @@ export const mapBook = (b: ApiBook): Book => ({
   categoryId: String(b.category?.id ?? ''),
   description: b.description ?? '',
   isbn: b.isbn ?? '',
+  language: b.language ?? '',
+  publisher: b.publisher ?? '',
+  translator: b.translator ?? '',
+  originalTitle: b.original_title ?? '',
+  bindingType: b.binding_type ?? '',
+  paperType: b.paper_type ?? '',
+  dimensions: b.dimensions ?? '',
+  pageCount: b.page_count ?? null,
+  publishedYear: b.published_year ?? null,
+  editionNumber: b.edition_number ?? null,
+  firstEditionYear: b.first_edition_year ?? null,
+  productCode: b.product_code ?? '',
   isActive: b.is_active,
   averageRating: b.average_rating ?? null,
   reviewsCount: b.reviews_count ?? 0,
 })
 
-export interface BookInput {
+/** Kitap künye alanları (formdan metin olarak gelir; boş bırakılan alan veritabanında boşalır). */
+export interface BookDetailInput {
+  publisher: string; translator: string; original_title: string
+  binding_type: string; paper_type: string; dimensions: string
+  page_count: string; published_year: string; edition_number: string
+  first_edition_year: string; product_code: string; language: string
+}
+
+/** Künye alanları isteğe bağlıdır: gönderilmeyen alan (ör. hızlı stok güncellemesi) değişmeden kalır. */
+export interface BookInput extends Partial<BookDetailInput> {
   title: string; price: string; stock: string; isbn: string; description: string
   author_id: string; category_id: string; cover?: File | null; is_active?: boolean
 }
+
+const DETAIL_FIELDS: (keyof BookDetailInput)[] = [
+  'publisher', 'translator', 'original_title', 'binding_type', 'paper_type', 'dimensions',
+  'page_count', 'published_year', 'edition_number', 'first_edition_year', 'product_code', 'language',
+]
 
 /** Dosya yüklemesi olabileceği için FormData ile gönderilir (güncellemede `_method=PUT`). */
 function bookFormData(input: BookInput, method?: 'PUT'): FormData {
@@ -109,6 +139,10 @@ function bookFormData(input: BookInput, method?: 'PUT'): FormData {
   fd.set('isbn', input.isbn)
   fd.set('description', input.description)
   if (input.is_active !== undefined) fd.set('is_active', input.is_active ? '1' : '0')
+  for (const key of DETAIL_FIELDS) {
+    const value = input[key]
+    if (value !== undefined) fd.set(key, value)
+  }
   if (input.cover) fd.set('cover', input.cover)
   if (method) fd.set('_method', method)
   return fd

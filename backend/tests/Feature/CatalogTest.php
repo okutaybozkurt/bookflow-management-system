@@ -41,6 +41,93 @@ class CatalogTest extends TestCase
             ->assertJsonStructure(['data' => [['id', 'title', 'price', 'author' => ['name'], 'category' => ['name'], 'sold']]]);
     }
 
+    public function test_book_detail_fields_are_stored_and_returned(): void
+    {
+        $detail = [
+            'publisher' => 'Eksik Parça Yayınları', 'translator' => 'Salih Uçan',
+            'original_title' => 'The Original', 'binding_type' => 'Karton Kapak',
+            'paper_type' => '2. Hamur', 'dimensions' => '13,5 x 21,5', 'page_count' => 192,
+            'published_year' => 2026, 'edition_number' => 1, 'first_edition_year' => 2026,
+            'language' => 'Türkçe', 'product_code' => 'K266797',
+        ];
+
+        $id = $this->actingAs($this->admin(), 'sanctum')
+            ->postJson('/api/admin/books', $this->payload($detail))
+            ->assertCreated()
+            ->assertJsonFragment($detail)
+            ->json('data.id');
+
+        $this->assertDatabaseHas('books', ['id' => $id] + $detail);
+        // Herkese açık detay uç noktası da aynı alanları döndürür.
+        $this->getJson("/api/books/{$id}")->assertOk()->assertJsonFragment($detail);
+
+        // Güncelleme ve alanı boşaltma (null).
+        $this->actingAs($this->admin(), 'sanctum')
+            ->putJson("/api/admin/books/{$id}", ['paper_type' => 'Kitap Kağıdı', 'translator' => null])
+            ->assertOk()
+            ->assertJsonPath('data.paper_type', 'Kitap Kağıdı')
+            ->assertJsonPath('data.translator', null);
+    }
+
+    public function test_numeric_detail_fields_are_returned_as_numbers_from_form_data(): void
+    {
+        $this->actingAs($this->admin(), 'sanctum')
+            ->post('/api/admin/books', $this->payload([
+                'page_count' => '192', 'published_year' => '2026', 'edition_number' => '1', 'first_edition_year' => '2026',
+            ]), ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.page_count', 192)
+            ->assertJsonPath('data.edition_number', 1)
+            ->assertJsonPath('data.first_edition_year', 2026);
+    }
+
+    public function test_detail_fields_are_optional(): void
+    {
+        $this->actingAs($this->admin(), 'sanctum')
+            ->postJson('/api/admin/books', $this->payload())
+            ->assertCreated()
+            ->assertJsonPath('data.publisher', null)
+            ->assertJsonPath('data.product_code', null);
+    }
+
+    public function test_detail_field_validation_errors(): void
+    {
+        $this->actingAs($this->admin(), 'sanctum')
+            ->postJson('/api/admin/books', $this->payload([
+                'edition_number' => 0, 'first_edition_year' => 99, 'dimensions' => str_repeat('x', 31),
+                'publisher' => str_repeat('y', 151),
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['edition_number', 'first_edition_year', 'dimensions', 'publisher']);
+    }
+
+    public function test_product_code_must_be_unique_even_after_soft_delete(): void
+    {
+        $admin = $this->admin();
+        $first = $this->actingAs($admin, 'sanctum')
+            ->postJson('/api/admin/books', $this->payload(['product_code' => 'K1', 'isbn' => '9782222222222']))
+            ->assertCreated()->json('data.id');
+
+        $this->postJson('/api/admin/books', $this->payload(['product_code' => 'K1', 'isbn' => '9783333333333']))
+            ->assertUnprocessable()->assertJsonValidationErrors('product_code');
+
+        // Silinmiş (soft delete) kitabın kodu da çakışma sayılır; 500 değil 422 dönmeli.
+        $this->deleteJson("/api/admin/books/{$first}")->assertNoContent();
+        $this->postJson('/api/admin/books', $this->payload(['product_code' => 'K1', 'isbn' => '9784444444444']))
+            ->assertUnprocessable();
+        $this->postJson('/api/admin/books', $this->payload(['isbn' => '9782222222222']))
+            ->assertUnprocessable();
+    }
+
+    public function test_search_matches_publisher(): void
+    {
+        Book::factory()->create(['title' => 'A Kitabı', 'publisher' => 'Eksik Parça Yayınları']);
+        Book::factory()->create(['title' => 'B Kitabı', 'publisher' => 'Başka Yayınevi']);
+
+        $this->getJson('/api/books?search=Eksik')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'A Kitabı');
+    }
+
     public function test_search_and_filters(): void
     {
         $author = Author::factory()->create(['name' => 'Yaşar Kemal']);
@@ -97,7 +184,7 @@ class CatalogTest extends TestCase
         $first = $this->payload();
         $this->postJson('/api/admin/books', $first)->assertCreated();
         $this->postJson('/api/admin/books', $first)
-            ->assertStatus(422)->assertJsonPath('errors.isbn.0', 'Bu ISBN numarasına sahip bir kitap zaten mevcut.');
+            ->assertStatus(422)->assertJsonPath('errors.isbn.0', 'Bu ISBN numarasına sahip bir kitap zaten mevcut (silinmiş kitaplar dahil).');
     }
 
     public function test_cover_upload_is_stored_and_returned_as_url(): void

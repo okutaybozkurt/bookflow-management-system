@@ -26,47 +26,55 @@ interface CategoryBarProps {
   onCategoryChange: (category: string) => void
 }
 
-/** Kategoriler veritabanından gelir; kitabı olmayan kategori gösterilmez. */
+/**
+ * Kategoriler veritabanından gelir. Sayılar vitrindeki (aktif) kitaplardan hesaplanır;
+ * vitrinde kitabı olmayan kategori gösterilmez.
+ */
 export default function CategoryBar({ activeCategory, onCategoryChange }: CategoryBarProps) {
-  const { categories } = useApp()
+  const { categories, books } = useApp()
+
+  const counts = new Map<string, number>()
+  books.forEach((b) => counts.set(b.category, (counts.get(b.category) ?? 0) + 1))
 
   const items = [
-    { label: 'Tümü', icon: BookOpen, color: 'text-primary', filterValue: 'Hepsi' },
+    { label: 'Tümü', icon: BookOpen, color: 'text-primary', filterValue: 'Hepsi', count: books.length },
     ...categories
-      .filter((c) => (c.booksCount ?? 0) > 0)
-      .map((c, i) => ({ label: c.name, icon: iconFor(c.name), color: COLORS[i % COLORS.length], filterValue: c.name })),
+      .filter((c) => (counts.get(c.name) ?? 0) > 0)
+      .map((c, i) => ({ label: c.name, icon: iconFor(c.name), color: COLORS[i % COLORS.length], filterValue: c.name, count: counts.get(c.name) ?? 0 })),
   ]
 
   return (
-    <div className="bg-white border-b border-border">
-      <div className="max-w-7xl mx-auto px-4">
-        <div className="flex items-center gap-2 overflow-x-auto py-3 scrollbar-hide">
-          {items.map((cat) => {
-            const Icon = cat.icon
-            const isActive = activeCategory === cat.filterValue
-            return (
-              <button
-                key={cat.filterValue}
-                onClick={() => onCategoryChange(cat.filterValue)}
-                className={`flex flex-col items-center gap-1.5 px-4 py-2 rounded-xl shrink-0 transition-all border-2 ${
-                  isActive
-                    ? 'border-primary bg-primary/5 text-primary'
-                    : 'border-transparent hover:border-border hover:bg-muted text-foreground'
+    <nav aria-label="Kategoriler" className="mb-6 rounded-2xl border border-border bg-white">
+      <div className="flex items-center gap-2 overflow-x-auto px-2 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {items.map((cat) => {
+          const Icon = cat.icon
+          const isActive = activeCategory === cat.filterValue
+          return (
+            <button
+              key={cat.filterValue}
+              type="button"
+              onClick={() => onCategoryChange(cat.filterValue)}
+              aria-pressed={isActive}
+              className={`relative flex shrink-0 flex-col items-center gap-1.5 rounded-xl border-2 px-4 py-2 transition-all ${
+                isActive
+                  ? 'border-primary bg-primary/5 text-primary'
+                  : 'border-transparent text-foreground hover:border-border hover:bg-muted'
+              }`}
+            >
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-full ${
+                  isActive ? 'bg-primary text-white' : 'bg-muted ' + cat.color
                 }`}
               >
-                <div
-                  className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                    isActive ? 'bg-primary text-white' : 'bg-muted ' + cat.color
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                </div>
-                <span className="text-xs font-medium whitespace-nowrap">{cat.label}</span>
-              </button>
-            )
-          })}
-        </div>
+                <Icon className="h-5 w-5" />
+              </div>
+              <span className="whitespace-nowrap text-xs font-medium">
+                {cat.label} <span className="text-muted-foreground">({cat.count})</span>
+              </span>
+            </button>
+          )
+        })}
       </div>
-    </div>
+    </nav>
   )
 }

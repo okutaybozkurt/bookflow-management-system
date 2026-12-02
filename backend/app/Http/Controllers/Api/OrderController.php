@@ -20,6 +20,8 @@ class OrderController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
+
         $orders = $request->user()->orders()
             ->with('items.book.author', 'statusHistories.actor')->latest('id')
             ->paginate($request->integer('per_page', 10));

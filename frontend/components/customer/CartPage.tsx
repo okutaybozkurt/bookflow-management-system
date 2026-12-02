@@ -4,14 +4,21 @@ import { useCallback, useEffect, useState } from 'react'
 import Image from 'next/image'
 import { Trash2, Plus, Minus, ShoppingBag, ArrowLeft, MapPin, Loader2, Ticket, X, CheckCircle2 } from 'lucide-react'
 import { useApp } from '@/lib/store'
-import { errorMessage } from '@/lib/api'
+import { API_ERROR_EVENT, errorMessage, type ApiError, type ApiErrorEventDetail } from '@/lib/api'
 import { couponsApi, type Coupon, type CouponPreview } from '@/lib/services'
+import { useFieldErrors } from '@/lib/useFieldErrors'
+import { FieldError, FormErrorSummary } from '@/components/FormErrors'
+import { cn } from '@/lib/utils'
+import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE, formatTL } from './storeRules'
+
+const CHECKOUT_FIELDS = ['address'] as const
+const CHECKOUT_ALIASES = { shipping_address: 'address' } as const
 
 export default function CartPage() {
   const { cartItems, removeFromCart, updateCartQty, setCustomerView, openBook, createOrder, userAddress, userRole, setAuthModalOpen, addToast } = useApp()
   const [address, setAddress] = useState(userAddress)
-  const [addressError, setAddressError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const fe = useFieldErrors({ fields: CHECKOUT_FIELDS, aliases: CHECKOUT_ALIASES, labels: { address: 'Teslimat Adresi' }, generalTitle: 'Sipariş oluşturulamadı' })
 
   const [couponInput, setCouponInput] = useState('')
   const [coupon, setCoupon] = useState<CouponPreview | null>(null)
@@ -38,7 +45,7 @@ export default function CartPage() {
   // Kupon varsa indirim, kargo ve toplam doğrudan backend'in önizlemesinden gelir.
   const subtotal = cartItems.reduce((sum, i) => sum + i.price * i.quantity, 0)
   const discount = coupon?.discount ?? 0
-  const shipping = coupon ? coupon.shipping_fee : (subtotal >= 500 ? 0 : 29.90)
+  const shipping = coupon ? coupon.shipping_fee : (subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE)
   const total = coupon ? coupon.total : subtotal + shipping
 
   const cartPayload = cartItems.map((i) => ({ book_id: i.id, quantity: i.quantity }))
@@ -87,15 +94,46 @@ export default function CartPage() {
       setAuthModalOpen(true)
       return
     }
-    if (address.trim().length < 10) {
-      setAddressError('Lütfen en az 10 karakterlik bir teslimat adresi girin.')
-      return
+    const clean = address.trim()
+    const valid = fe.validate({
+      address: !clean
+        ? 'Teslimat adresi zorunludur.'
+        : clean.length < 10
+          ? 'Lütfen en az 10 karakterlik bir teslimat adresi girin.'
+          : clean.length > 500 && 'Teslimat adresi en fazla 500 karakter olabilir.',
+    })
+    if (!valid) return
+
+    // createOrder hatayı kendisi bildirir (toast); alan hatalarını formda da göstermek için
+    // sipariş isteğinin API hatası olayla yakalanır.
+    let failure: ApiError | null = null
+    const onApiError = (e: Event) => {
+      const { path, method, error } = (e as CustomEvent<ApiErrorEventDetail>).detail
+      if (method === 'POST' && path === '/orders') failure = error
     }
+    window.addEventListener(API_ERROR_EVENT, onApiError)
     setSubmitting(true)
-    const ok = await createOrder(address.trim(), coupon?.coupon.code)
-    setSubmitting(false)
+    let ok = false
+    try {
+      ok = await createOrder(clean, coupon?.coupon.code)
+    } finally {
+      window.removeEventListener(API_ERROR_EVENT, onApiError)
+      setSubmitting(false)
+    }
+
     if (ok) removeCoupon()
     else if (coupon) await applyCoupon(coupon.coupon.code, true) // kupon sipariş anında geçersizleştiyse hata görünür
+
+    if (failure) {
+      // items.0.quantity gibi anahtarlar sepetteki kitabın adıyla özetlenir.
+      fe.setFromError(failure, 'Sipariş oluşturulamadı.', {
+        describe: (key, message) => {
+          const index = Number(key.split('.')[1])
+          const title = Number.isInteger(index) ? cartItems[index]?.title : undefined
+          return title ? `${title}: ${message}` : message
+        },
+      })
+    }
   }
 
   if (cartItems.length === 0) {
@@ -234,15 +272,22 @@ export default function CartPage() {
               <MapPin className="w-5 h-5 text-primary" />
               <h2 className="font-bold text-foreground">Teslimat Adresi</h2>
             </div>
-            <div className="p-6 space-y-3">
-              <textarea
-                rows={3}
-                value={address}
-                onChange={(e) => { setAddress(e.target.value); setAddressError(null) }}
-                placeholder="Mahalle, cadde/sokak, bina ve daire no, ilçe / il"
-                className={`w-full px-4 py-3 bg-muted/20 border rounded-xl outline-none text-sm resize-none transition-colors ${addressError ? 'border-red-400' : 'border-border focus:border-primary'}`}
-              />
-              {addressError && <p role="alert" className="text-xs text-red-600">{addressError}</p>}
+            <div ref={fe.containerRef} className="p-6 space-y-3">
+              <FormErrorSummary summary={fe.summary} />
+              <div>
+                <label htmlFor={fe.inputId('address')} className={cn('mb-1.5 block text-xs font-semibold text-muted-foreground', fe.has('address') && 'text-destructive')}>
+                  Açık adres *
+                </label>
+                <textarea
+                  rows={3}
+                  {...fe.fieldProps('address')}
+                  value={address}
+                  onChange={(e) => { setAddress(e.target.value); fe.clear('address') }}
+                  placeholder="Mahalle, cadde/sokak, bina ve daire no, ilçe / il"
+                  className={fe.fieldClass('address', 'w-full px-4 py-3 bg-muted/20 border border-border rounded-xl outline-none text-sm resize-none transition-colors focus:border-primary')}
+                />
+                <FieldError id={fe.errorId('address')} message={fe.error('address')} />
+              </div>
               <p className="text-[11px] text-muted-foreground leading-relaxed">
                 Ödeme, teslimat sırasında yapılır. Bu uygulamada çevrimiçi ödeme entegrasyonu bulunmamaktadır.
               </p>
@@ -329,7 +374,7 @@ export default function CartPage() {
               <div className="flex justify-between text-muted-foreground">
                 <span>Kargo</span>
                 <span className={shipping === 0 ? 'text-green-600 font-bold' : 'font-medium'}>
-                  {shipping === 0 ? 'Ücretsiz' : `${shipping.toFixed(2)} TL`}
+                  {shipping === 0 ? 'Ücretsiz' : formatTL(shipping)}
                 </span>
               </div>
               {coupon && (

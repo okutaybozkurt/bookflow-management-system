@@ -1,25 +1,53 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Image from 'next/image'
-import { ArrowLeft, Heart, ShoppingCart, Star, Hash, Layers } from 'lucide-react'
+import { ChevronRight, Heart, Home, LayoutGrid, ShoppingCart, Star, Hash, Layers, Truck } from 'lucide-react'
 import { useApp } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import BookCard from './BookCard'
+import BookShelf from './BookShelf'
 import BookReviews from './BookReviews'
+import { useCatalogFilter } from './CatalogFilter'
+import { FREE_SHIPPING_THRESHOLD, LOW_STOCK_LIMIT, SHIPPING_FEE, formatTL } from './storeRules'
 
 export default function BookDetailPage() {
-  const { selectedBook, books, setCustomerView, addToCart, favoriteIds, toggleFavorite, addToast } = useApp()
+  const { selectedBook, books, cartItems, setCustomerView, addToCart, favoriteIds, toggleFavorite, addToast } = useApp()
+  const { showCatalog } = useCatalogFilter()
   const [addedToCart, setAddedToCart] = useState(false)
 
-  if (!selectedBook) {
-    setCustomerView('home')
-    return null
-  }
+  // Seçili kitap yoksa ana sayfaya dönülür (render sırasında state değiştirilmez).
+  useEffect(() => {
+    if (!selectedBook) setCustomerView('home')
+  }, [selectedBook, setCustomerView])
+
+  if (!selectedBook) return null
 
   const book = selectedBook
   const isFav = favoriteIds.has(book.id)
-  const related = books.filter((b) => b.category === book.category && b.id !== book.id).slice(0, 6)
+  const related = books.filter((b) => b.category === book.category && b.id !== book.id).slice(0, 12)
+
+  // Kargo bilgisi: backend kuralı (500 TL ve üzeri ücretsiz) + kullanıcının gerçek sepet tutarı
+  const cartSubtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const remainingForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - cartSubtotal)
+  const lowStock = book.stock > 0 && book.stock <= LOW_STOCK_LIMIT
+
+  // Künye: yalnızca dolu alanlar gösterilir.
+  const specs: [string, string | number | null][] = [
+    ['Yayınevi', book.publisher],
+    ['Çevirmen', book.translator],
+    ['Orijinal Adı', book.originalTitle],
+    ['ISBN', book.isbn ?? ''],
+    ['Ürün Kodu', book.productCode],
+    ['Dil', book.language],
+    ['Sayfa Sayısı', book.pageCount],
+    ['Boyut', book.dimensions ? `${book.dimensions} cm` : ''],
+    ['Cilt Tipi', book.bindingType],
+    ['Kağıt Cinsi', book.paperType],
+    ['Yayın Yılı', book.publishedYear],
+    ['İlk Baskı Yılı', book.firstEditionYear],
+    ['Baskı Sayısı', book.editionNumber ? `${book.editionNumber}. Basım` : ''],
+  ]
+  const visibleSpecs = specs.filter(([, value]) => value !== null && value !== '')
 
   const rating = book.averageRating ?? 0
   const reviewCount = book.reviewsCount
@@ -41,14 +69,34 @@ export default function BookDetailPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
-      {/* Back */}
-      <button
-        onClick={() => setCustomerView('home')}
-        className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-6 transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Geri Dön
-      </button>
+      {/* Breadcrumb: Ana Sayfa > Kategori > Kitap */}
+      <nav aria-label="Konum" className="mb-6">
+        <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+          <li>
+            <button
+              type="button"
+              onClick={() => showCatalog('Hepsi')}
+              className="flex items-center gap-1.5 rounded-md px-1 hover:text-primary transition-colors"
+            >
+              <Home className="w-4 h-4" />
+              Ana Sayfa
+            </button>
+          </li>
+          <li aria-hidden><ChevronRight className="w-3.5 h-3.5" /></li>
+          <li>
+            <button
+              type="button"
+              onClick={() => showCatalog(book.category)}
+              className="flex items-center gap-1.5 rounded-md px-1 hover:text-primary transition-colors"
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              {book.category}
+            </button>
+          </li>
+          <li aria-hidden><ChevronRight className="w-3.5 h-3.5" /></li>
+          <li aria-current="page" className="max-w-[16rem] truncate font-medium text-foreground">{book.title}</li>
+        </ol>
+      </nav>
 
       {/* Main Layout */}
       <div className="flex flex-col md:flex-row gap-8 mb-12">
@@ -69,9 +117,14 @@ export default function BookDetailPage() {
         {/* Info */}
         <div className="flex-1 flex flex-col gap-4">
           <div>
-            <span className="text-xs font-semibold text-primary uppercase tracking-widest bg-primary/10 px-2.5 py-1 rounded-full">
+            <button
+              type="button"
+              onClick={() => showCatalog(book.category)}
+              title="Bu kategorideki tüm kitaplar"
+              className="text-xs font-semibold text-primary uppercase tracking-widest bg-primary/10 hover:bg-primary/20 px-2.5 py-1 rounded-full transition-colors"
+            >
               {book.category}
-            </span>
+            </button>
             <h1 className="text-2xl font-bold text-foreground mt-3 leading-snug">{book.title}</h1>
             <p className="text-muted-foreground mt-1">{book.author}</p>
           </div>
@@ -111,9 +164,26 @@ export default function BookDetailPage() {
             )}
             <div className="flex items-center gap-2 text-muted-foreground">
               <Layers className="w-4 h-4 shrink-0" />
-              <span className={book.stock > 0 ? 'text-green-600 font-semibold' : 'text-red-500 font-semibold'}>
-                {book.stock > 0 ? `${book.stock} adet stokta` : 'Stok tükendi'}
+              <span className={book.stock > 0 ? (lowStock ? 'text-red-600 font-semibold' : 'text-green-600 font-semibold') : 'text-red-500 font-semibold'}>
+                {book.stock > 0 ? (lowStock ? `Son ${book.stock} adet!` : `${book.stock} adet stokta`) : 'Stok tükendi'}
               </span>
+            </div>
+          </div>
+
+          {/* Kargo bilgisi */}
+          <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm">
+            <Truck className="w-5 h-5 shrink-0 text-emerald-600 mt-0.5" />
+            <div>
+              <p className="font-semibold text-emerald-800">
+                Kargo: {FREE_SHIPPING_THRESHOLD} TL ve üzeri siparişlerde ücretsiz
+              </p>
+              <p className="text-xs text-emerald-700/80 mt-0.5">
+                {cartSubtotal === 0
+                  ? `${FREE_SHIPPING_THRESHOLD} TL altındaki siparişlerde kargo ücreti ${formatTL(SHIPPING_FEE)}.`
+                  : remainingForFree > 0
+                  ? `Sepetiniz ${formatTL(cartSubtotal)}; ücretsiz kargo için ${formatTL(remainingForFree)} daha ekleyin.`
+                  : `Sepetiniz (${formatTL(cartSubtotal)}) ücretsiz kargoya hak kazandı.`}
+              </p>
             </div>
           </div>
 
@@ -138,6 +208,8 @@ export default function BookDetailPage() {
             {(
               <button
                 onClick={handleToggleFavorite}
+                aria-label={isFav ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                aria-pressed={isFav}
                 className={cn(
                   'w-12 h-12 rounded-xl flex items-center justify-center border-2 transition-all',
                   isFav
@@ -152,22 +224,34 @@ export default function BookDetailPage() {
         </div>
       </div>
 
+      {visibleSpecs.length > 0 && (
+        <section className="mb-12" aria-label="Kitap bilgileri">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-1 h-6 bg-primary rounded-full" />
+            <h2 className="text-lg font-bold text-foreground">Kitap Bilgileri</h2>
+          </div>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {visibleSpecs.map(([label, value]) => (
+              <div key={label} className="flex gap-4 rounded-lg border border-border bg-white px-4 py-3 text-sm">
+                <dt className="w-32 shrink-0 font-bold text-foreground">{label}:</dt>
+                <dd className="text-muted-foreground break-words">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
       <BookReviews bookId={book.id} />
 
       {/* Related Books */}
-      {related.length > 0 && (
-        <div>
-          <div className="flex items-center gap-3 mb-5">
-            <div className="w-1 h-6 bg-primary rounded-full" />
-            <h2 className="text-lg font-bold text-foreground">Bu Kategorideki Diğer Kitaplar</h2>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-            {related.map((b) => (
-              <BookCard key={b.id} book={b} />
-            ))}
-          </div>
-        </div>
-      )}
+      <div className="mt-12">
+        <BookShelf
+          title="Bu Kategorideki Diğer Kitaplar"
+          subtitle={book.category}
+          icon={LayoutGrid}
+          books={related}
+        />
+      </div>
     </div>
   )
 }

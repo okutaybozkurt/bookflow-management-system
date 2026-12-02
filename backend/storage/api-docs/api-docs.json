@@ -157,6 +157,42 @@
                                     "is_active": {
                                         "type": "boolean",
                                         "example": true
+                                    },
+                                    "publisher": {
+                                        "type": "string",
+                                        "example": "Eksik Parça Yayınları"
+                                    },
+                                    "translator": {
+                                        "type": "string",
+                                        "example": "Salih Uçan"
+                                    },
+                                    "original_title": {
+                                        "type": "string",
+                                        "example": "Orijinal Kitap Adı"
+                                    },
+                                    "binding_type": {
+                                        "type": "string",
+                                        "example": "Karton Kapak"
+                                    },
+                                    "paper_type": {
+                                        "type": "string",
+                                        "example": "2. Hamur"
+                                    },
+                                    "dimensions": {
+                                        "type": "string",
+                                        "example": "13,5 x 21,5"
+                                    },
+                                    "edition_number": {
+                                        "type": "integer",
+                                        "example": 1
+                                    },
+                                    "first_edition_year": {
+                                        "type": "integer",
+                                        "example": 2026
+                                    },
+                                    "product_code": {
+                                        "type": "string",
+                                        "example": "K266797"
                                     }
                                 },
                                 "type": "object"
@@ -286,6 +322,22 @@
                                     "is_active": {
                                         "type": "boolean",
                                         "example": true
+                                    },
+                                    "publisher": {
+                                        "type": "string",
+                                        "example": "Eksik Parça Yayınları"
+                                    },
+                                    "binding_type": {
+                                        "type": "string",
+                                        "example": "Karton Kapak"
+                                    },
+                                    "paper_type": {
+                                        "type": "string",
+                                        "example": "2. Hamur"
+                                    },
+                                    "dimensions": {
+                                        "type": "string",
+                                        "example": "13,5 x 21,5"
                                     }
                                 },
                                 "type": "object"
@@ -502,7 +554,7 @@
                                 "properties": {
                                     "name": {
                                         "type": "string",
-                                        "example": "Ayşe Yılmaz"
+                                        "example": "Dünya Klasikleri"
                                     }
                                 },
                                 "type": "object"
@@ -2792,6 +2844,51 @@
                     },
                     "language": {
                         "type": "string"
+                    },
+                    "publisher": {
+                        "description": "Yayınevi",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "translator": {
+                        "description": "Çevirmen",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "original_title": {
+                        "description": "Orijinal adı",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "binding_type": {
+                        "description": "Cilt tipi (örn. Karton Kapak, Ciltli)",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "paper_type": {
+                        "description": "Kağıt cinsi (örn. Kitap Kağıdı, 2. Hamur)",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "dimensions": {
+                        "description": "Boyut, cm (örn. 15 x 22)",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "edition_number": {
+                        "description": "Baskı sayısı",
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "first_edition_year": {
+                        "description": "İlk baskı yılı",
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "product_code": {
+                        "description": "Ürün kodu (benzersiz)",
+                        "type": "string",
+                        "nullable": true
                     },
                     "is_active": {
                         "type": "boolean"

@@ -3,12 +3,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus, Search, Edit2, Trash2, Loader2, RotateCcw } from 'lucide-react'
 import { useApp } from '@/lib/store'
-import { ApiError, errorMessage } from '@/lib/api'
+import { errorMessage } from '@/lib/api'
 import { usersApi, type ManagedUser } from '@/lib/services'
+import { useFieldErrors } from '@/lib/useFieldErrors'
+import { FieldError, FormErrorSummary } from '@/components/FormErrors'
+import { cn } from '@/lib/utils'
 
 type Role = 'customer' | 'admin'
 const ROLE_LABEL: Record<Role, string> = { admin: 'Yönetici', customer: 'Müşteri' }
 const EMPTY_FORM = { name: '', email: '', role: 'customer' as Role, password: '' }
+
+type UserField = 'name' | 'email' | 'role' | 'password'
+const USER_FIELDS: UserField[] = ['name', 'email', 'role', 'password']
+const USER_LABELS: Record<UserField, string> = { name: 'Ad Soyad', email: 'Email', role: 'Rol', password: 'Şifre' }
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const inputBase =
+  'w-full px-3 py-2.5 border border-border rounded-lg text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/30'
+const labelBase = 'block text-xs font-semibold text-foreground mb-1.5'
 
 export default function KullaniciYonetimi() {
   const { addToast, userId } = useApp()
@@ -19,11 +30,18 @@ export default function KullaniciYonetimi() {
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<ManagedUser | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
-  const [formError, setFormError] = useState<string | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
   // Silinmiş kullanıcılar ayrı bir görünümdedir ve geri getirilebilir.
   const [showDeleted, setShowDeleted] = useState(false)
   const [deletedUsers, setDeletedUsers] = useState<ManagedUser[]>([])
+  const fe = useFieldErrors<UserField>({ fields: USER_FIELDS, labels: USER_LABELS })
+
+  /** Alanı günceller ve hatasını temizler. */
+  const setField = <K extends UserField>(key: K, value: (typeof EMPTY_FORM)[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }))
+    fe.clear(key)
+  }
+  const labelCls = (field: UserField) => cn(labelBase, fe.has(field) && 'text-destructive')
 
   const load = useCallback(async () => {
     try {
@@ -50,12 +68,16 @@ export default function KullaniciYonetimi() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setFormError(null)
 
-    if (!form.name || !form.email || (!editingUser && !form.password)) {
-      setFormError('Lütfen zorunlu alanları doldurun.')
-      return
-    }
+    // İstemci kontrolleri: eksik/hatalı alanlar kırmızı işaretlenir.
+    const valid = fe.validate({
+      name: !form.name.trim() && 'Ad soyad zorunludur.',
+      email: !form.email.trim() ? 'Email zorunludur.' : !EMAIL_PATTERN.test(form.email.trim()) && 'Geçerli bir email adresi girin.',
+      password: !editingUser && !form.password
+        ? 'Yeni kullanıcı için şifre zorunludur.'
+        : form.password !== '' && form.password.length < 8 && 'Şifre en az 8 karakter olmalıdır.',
+    })
+    if (!valid) return
 
     setSaving(true)
     try {
@@ -72,8 +94,8 @@ export default function KullaniciYonetimi() {
       closeModal()
       await load()
     } catch (error) {
-      // Doğrulama hataları (ör. e-posta zaten kayıtlı) formda gösterilir.
-      setFormError(error instanceof ApiError ? error.message : errorMessage(error))
+      // Doğrulama hataları (ör. e-posta zaten kayıtlı) ilgili alanın altında gösterilir.
+      fe.setFromError(error, 'Kullanıcı kaydedilemedi.')
     } finally {
       setSaving(false)
     }
@@ -92,7 +114,7 @@ export default function KullaniciYonetimi() {
   const handleEdit = (user: ManagedUser) => {
     setEditingUser(user)
     setForm({ name: user.name, email: user.email, role: user.role, password: '' })
-    setFormError(null)
+    fe.reset()
     setShowAddModal(true)
   }
 
@@ -111,7 +133,7 @@ export default function KullaniciYonetimi() {
   const openNewUserModal = () => {
     setEditingUser(null)
     setForm(EMPTY_FORM)
-    setFormError(null)
+    fe.reset()
     setShowAddModal(true)
   }
 
@@ -119,7 +141,7 @@ export default function KullaniciYonetimi() {
     setShowAddModal(false)
     setEditingUser(null)
     setForm(EMPTY_FORM)
-    setFormError(null)
+    fe.reset()
   }
 
   return (
@@ -245,56 +267,63 @@ export default function KullaniciYonetimi() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              {formError && (
-                <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-3 py-2">{formError}</div>
-              )}
+            <form ref={fe.formRef} noValidate onSubmit={handleSubmit} className="p-6 space-y-4">
+              <FormErrorSummary summary={fe.summary} />
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">Ad Soyad</label>
+                <label htmlFor={fe.inputId('name')} className={labelCls('name')}>Ad Soyad *</label>
                 <input
                   type="text"
+                  {...fe.fieldProps('name')}
                   value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  onChange={(e) => setField('name', e.target.value)}
                   placeholder="Ad ve soyadı girin"
-                  className="w-full px-3 py-2.5 border border-border rounded-lg text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+                  className={fe.fieldClass('name', inputBase)}
                 />
+                <FieldError id={fe.errorId('name')} message={fe.error('name')} />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">Email</label>
+                <label htmlFor={fe.inputId('email')} className={labelCls('email')}>Email *</label>
                 <input
                   type="email"
+                  {...fe.fieldProps('email')}
                   value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  onChange={(e) => setField('email', e.target.value)}
                   placeholder="email@bookflow.com"
-                  className="w-full px-3 py-2.5 border border-border rounded-lg text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+                  className={fe.fieldClass('email', inputBase)}
                 />
+                <FieldError id={fe.errorId('email')} message={fe.error('email')} />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">Rol</label>
+                <label htmlFor={fe.inputId('role')} className={labelCls('role')}>Rol</label>
                 <select
+                  {...fe.fieldProps('role')}
                   value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
+                  onChange={(e) => setField('role', e.target.value as Role)}
                   disabled={editingUser?.id === userId}
-                  className="w-full px-3 py-2.5 border border-border rounded-lg text-sm outline-none focus:border-primary bg-white disabled:opacity-60"
+                  className={fe.fieldClass('role', 'w-full px-3 py-2.5 border border-border rounded-lg text-sm outline-none focus:border-primary bg-white disabled:opacity-60')}
                 >
                   <option value="customer">Müşteri</option>
                   <option value="admin">Yönetici</option>
                 </select>
+                <FieldError id={fe.errorId('role')} message={fe.error('role')} />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">
-                  Şifre {editingUser && <span className="font-normal text-muted-foreground">(değiştirmek istemiyorsanız boş bırakın)</span>}
+                <label htmlFor={fe.inputId('password')} className={labelCls('password')}>
+                  Şifre {editingUser ? <span className="font-normal text-muted-foreground">(değiştirmek istemiyorsanız boş bırakın)</span> : '*'}
                 </label>
                 <input
                   type="password"
+                  autoComplete="new-password"
+                  {...fe.fieldProps('password')}
                   value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  onChange={(e) => setField('password', e.target.value)}
                   placeholder="En az 8 karakter, harf ve rakam"
-                  className="w-full px-3 py-2.5 border border-border rounded-lg text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+                  className={fe.fieldClass('password', inputBase)}
                 />
+                <FieldError id={fe.errorId('password')} message={fe.error('password')} />
               </div>
 
               <div className="flex items-center gap-3 pt-2">

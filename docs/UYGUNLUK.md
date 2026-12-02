@@ -6,7 +6,7 @@ Kaynak: *Web Tabanlı Teknolojiler Dönem Sonu Projesi* dokümanı (59 satır). 
 
 | Katman | Sonuç | Ne doğrular? |
 |---|---|---|
-| PHPUnit (`php artisan test`) | **56 / 56** | İş kuralları, yetki, hata biçimi, soft delete, seeder |
+| PHPUnit (`php artisan test`) | **66 / 66** | İş kuralları, yetki, hata biçimi, soft delete, seeder |
 | API + veritabanı denetimi | **83 / 83** | Gerçek MySQL: CRUD, durum kodları, token, eşzamanlılık, kısıtlar, yeniden başlatınca kalıcılık |
 | Arayüz denetimi (Chromium) | **52 / 52** | Arayüzden yapılan her işlem API'ye gidip veritabanına yazılıyor mu? Hata mesajları gösteriliyor mu? |
 

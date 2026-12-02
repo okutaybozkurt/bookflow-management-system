@@ -25,9 +25,10 @@ class CatalogSeeder extends Seeder
         $categories = array_map(fn ($name) => Category::firstOrCreate(['name' => $name]), CatalogData::CATEGORIES);
         $authors = array_map(fn ($name) => Author::firstOrCreate(['name' => $name]), CatalogData::AUTHORS);
 
-        foreach (CatalogData::BOOKS as [$title, $price, $stock, $coverFile, $isbn, $authorIndex, $categoryIndex]) {
+        foreach (CatalogData::BOOKS as $index => [$title, $price, $stock, $coverFile, $isbn, $authorIndex, $categoryIndex]) {
             $author = $authors[$authorIndex];
             $category = $categories[$categoryIndex];
+            $detail = $this->details($isbn, $index);
 
             Book::updateOrCreate(['isbn' => $isbn], [
                 'title' => $title,
@@ -39,8 +40,29 @@ class CatalogSeeder extends Seeder
                 'description' => "{$title}, {$author->name} imzalı, {$category->name} kategorisinin öne çıkan kitaplarından biridir.",
                 'language' => 'Türkçe',
                 'is_active' => true,
-            ]);
+            ] + $detail);
         }
+    }
+
+    /** Kitabın künye alanları (yayınevi, cilt tipi, boyut vb.). */
+    private function details(string $isbn, int $index): array
+    {
+        [$publisher, $translator, $original, $binding, $paper, $dimensions, $pages, $year, $edition, $firstEdition]
+            = CatalogData::DETAILS[$isbn];
+
+        return [
+            'publisher' => $publisher,
+            'translator' => $translator,
+            'original_title' => $original,
+            'binding_type' => $binding,
+            'paper_type' => $paper,
+            'dimensions' => $dimensions,
+            'page_count' => $pages,
+            'published_year' => $year,
+            'edition_number' => $edition,
+            'first_edition_year' => $firstEdition,
+            'product_code' => sprintf('BF%06d', $index + 1),
+        ];
     }
 
     /** Kapağı herkese açık depoya (storage/app/public/covers) kopyalar ve göreli yolunu döndürür. */

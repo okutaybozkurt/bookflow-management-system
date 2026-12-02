@@ -17,6 +17,8 @@ class Book extends Model
     protected $fillable = [
         'title', 'isbn', 'price', 'stock', 'cover_image', 'description',
         'page_count', 'published_year', 'language', 'is_active',
+        'publisher', 'translator', 'original_title', 'binding_type', 'paper_type',
+        'dimensions', 'edition_number', 'first_edition_year', 'product_code',
         'author_id', 'category_id',
     ];
 
@@ -25,6 +27,10 @@ class Book extends Model
         return [
             'price' => 'decimal:2',
             'stock' => 'integer',
+            'page_count' => 'integer',
+            'published_year' => 'integer',
+            'edition_number' => 'integer',
+            'first_edition_year' => 'integer',
             'is_active' => 'boolean',
         ];
     }
@@ -67,6 +73,7 @@ class Book extends Model
                 $q->where(fn (Builder $w) => $w
                     ->where('title', 'like', "%{$term}%")
                     ->orWhere('isbn', 'like', "%{$term}%")
+                    ->orWhere('publisher', 'like', "%{$term}%")
                     ->orWhereHas('author', fn (Builder $a) => $a->where('name', 'like', "%{$term}%")));
             })
             ->when($f['category_id'] ?? null, fn (Builder $q, $id) => $q->where('category_id', $id))

@@ -26,6 +26,18 @@ export interface Book {
   categoryId: string
   description: string
   isbn?: string
+  language: string
+  publisher: string
+  translator: string
+  originalTitle: string
+  bindingType: string
+  paperType: string
+  dimensions: string
+  pageCount: number | null
+  publishedYear: number | null
+  editionNumber: number | null
+  firstEditionYear: number | null
+  productCode: string
   isActive: boolean
   averageRating: number | null
   reviewsCount: number

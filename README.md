@@ -137,7 +137,7 @@ Tüm uçlar `/api` altındadır. Kimlik gerektiren isteklerde `Authorization: Be
 | Metot | Uç nokta | Açıklama |
 |---|---|---|
 | GET | `/admin/books`, `/admin/books/{id}` | Pasif ve (`with_trashed=1`) silinmiş kitaplar dahil |
-| POST | `/admin/books` | Kitap ekle (JSON veya kapak dosyası için `multipart/form-data`, alan: `cover`) |
+| POST | `/admin/books` | Kitap ekle (JSON veya kapak dosyası için `multipart/form-data`, alan: `cover`). Künye alanları isteğe bağlıdır: `publisher` (yayınevi), `translator` (çevirmen), `original_title`, `binding_type` (cilt tipi), `paper_type` (kağıt cinsi), `dimensions` (boyut), `page_count`, `published_year`, `edition_number` (baskı sayısı), `first_edition_year` (ilk baskı yılı), `product_code` (benzersiz ürün kodu), `language` |
 | PUT / PATCH | `/admin/books/{id}` | Kitap güncelle (dosya yüklemede `POST` + `_method=PUT`) |
 | DELETE | `/admin/books/{id}` | Soft delete → 204 |
 | POST | `/admin/books/{id}/restore` | Silinen kitabı geri getir |

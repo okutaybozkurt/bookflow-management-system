@@ -138,7 +138,7 @@ class OrderService
 
             if (! $order->status->canTransitionTo($next)) {
                 throw new ConflictException(
-                    "Sipariş durumu \"{$order->status->value}\" iken \"{$next->value}\" durumuna geçirilemez."
+                    "Sipariş durumu \"{$order->status->label()}\" iken \"{$next->label()}\" durumuna geçirilemez."
                 );
             }
 

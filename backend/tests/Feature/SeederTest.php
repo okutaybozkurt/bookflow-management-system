@@ -39,6 +39,21 @@ class SeederTest extends TestCase
         });
     }
 
+    public function test_seeded_books_have_detail_fields_and_unique_product_codes(): void
+    {
+        Storage::fake('public');
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame(0, Book::whereNull('publisher')->count());
+        $this->assertSame(0, Book::whereNull('binding_type')->count());
+        $this->assertSame(0, Book::whereNull('product_code')->count());
+        $this->assertSame(15, Book::distinct()->count('product_code'));
+
+        $kurk = Book::where('title', 'Kürk Mantolu Madonna')->first();
+        $this->assertSame('Karton Kapak', $kurk->binding_type);
+        $this->assertSame('13,5 x 21', $kurk->dimensions);
+    }
+
     public function test_seeding_twice_does_not_duplicate_data(): void
     {
         $this->seed(DatabaseSeeder::class);

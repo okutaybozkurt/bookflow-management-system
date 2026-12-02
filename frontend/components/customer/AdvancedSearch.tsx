@@ -1,9 +1,10 @@
 'use client'
 
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { Search, TrendingUp, Sparkles } from 'lucide-react'
+import { Search, X, TrendingUp, Sparkles } from 'lucide-react'
 import Image from 'next/image'
 import { useApp } from '@/lib/store'
+import { formatTL } from './storeRules'
 
 export default function AdvancedSearch() {
   const { books, categories, openBook, setCatalogSearch, setCustomerView } = useApp()
@@ -26,9 +27,10 @@ export default function AdvancedSearch() {
   // Arama sonuçları
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return []
-    return books.filter(book => 
-      book.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      book.author.toLowerCase().includes(searchQuery.toLowerCase())
+    // Vitrindeki arama ile aynı kural: başlık, yazar, ISBN veya yayınevi (Türkçe küçük harf)
+    const term = searchQuery.trim().toLocaleLowerCase('tr-TR')
+    return books.filter((book) =>
+      [book.title, book.author, book.isbn ?? '', book.publisher].some((v) => v.toLocaleLowerCase('tr-TR').includes(term))
     ).slice(0, 8)
   }, [books, searchQuery])
 
@@ -63,9 +65,22 @@ export default function AdvancedSearch() {
             setIsOpen(true)
           }}
           onFocus={() => setIsOpen(true)}
-          placeholder="Kitap veya yazar ara..."
-          className="w-full pl-11 pr-4 py-3 border border-border rounded-xl text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all shadow-sm bg-muted/30"
+          onKeyDown={(e) => { if (e.key === 'Escape') setIsOpen(false) }}
+          placeholder="Kitap, yazar veya ISBN ara..."
+          aria-label="Kitap ara"
+          className="w-full pl-11 pr-10 py-3 border border-border rounded-xl text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all shadow-sm bg-muted/30"
         />
+
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => { setSearchQuery(''); setCatalogSearch('') }}
+            aria-label="Aramayı temizle"
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
 
         {/* Search Dropdown */}
         {isOpen && (
@@ -113,7 +128,7 @@ export default function AdvancedSearch() {
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-bold text-foreground line-clamp-1 group-hover:text-primary transition-colors">{book.title}</p>
                           <p className="text-[10px] text-muted-foreground">{book.author}</p>
-                          <p className="text-xs font-bold text-primary mt-1">₺{book.price.toFixed(2)}</p>
+                          <p className="text-xs font-bold text-primary mt-1">{formatTL(book.price)}</p>
                         </div>
                       </button>
                     ))}
@@ -143,7 +158,7 @@ export default function AdvancedSearch() {
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-bold text-foreground line-clamp-1 group-hover:text-primary transition-colors">{book.title}</p>
                           <p className="text-xs text-muted-foreground">{book.author}</p>
-                          <p className="text-xs font-bold text-primary mt-0.5">₺{book.price.toFixed(2)}</p>
+                          <p className="text-xs font-bold text-primary mt-0.5">{formatTL(book.price)}</p>
                         </div>
                       </button>
                     ))}

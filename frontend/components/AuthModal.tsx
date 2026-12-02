@@ -1,11 +1,22 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { useApp } from '@/lib/store'
-import { errorMessage } from '@/lib/api'
+import { ApiError } from '@/lib/api'
+import { useFieldErrors } from '@/lib/useFieldErrors'
+import { FieldError, FormErrorSummary } from '@/components/FormErrors'
+import { cn } from '@/lib/utils'
 
 type Tab = 'login' | 'register'
+type AuthField = 'name' | 'email' | 'password'
+
+const AUTH_FIELDS: AuthField[] = ['name', 'email', 'password']
+const AUTH_LABELS: Record<AuthField, string> = { name: 'Ad Soyad', email: 'E-posta', password: 'Şifre' }
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const inputBase =
+  'w-full px-3 py-2.5 border border-border rounded-lg text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/30'
+const labelBase = 'block text-xs font-semibold text-foreground mb-1.5'
 
 interface AuthModalProps {
   isOpen: boolean
@@ -19,21 +30,29 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const [name, setName] = useState('')
   const { signIn, signUp, addToast } = useApp()
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const fe = useFieldErrors<AuthField>({ fields: AUTH_FIELDS, labels: AUTH_LABELS })
+
+  // Modal kapandığında eski hata işaretleri bir sonraki açılışta görünmesin.
+  const { reset } = fe
+  useEffect(() => { if (!isOpen) reset() }, [isOpen, reset])
 
   const switchTab = (next: Tab) => {
     setTab(next)
-    setError(null)
+    fe.reset()
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError(null)
 
-    if (!email || !password || (tab === 'register' && !name)) {
-      setError('Lütfen tüm alanları doldurun.')
-      return
-    }
+    // İstemci kontrolleri: boş veya biçimi hatalı alanlar kırmızı işaretlenir.
+    const valid = fe.validate({
+      name: tab === 'register' && !name.trim() && 'Ad soyad zorunludur.',
+      email: !email.trim() ? 'E-posta adresi zorunludur.' : !EMAIL_PATTERN.test(email.trim()) && 'Geçerli bir e-posta adresi girin.',
+      password: !password
+        ? 'Şifre zorunludur.'
+        : tab === 'register' && password.length < 8 && 'Şifre en az 8 karakter olmalıdır.',
+    })
+    if (!valid) return
 
     setSubmitting(true)
     try {
@@ -52,8 +71,13 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       setName('')
       onClose()
     } catch (err) {
-      // API'nin döndürdüğü anlamlı mesaj (ör. "E-posta veya şifre hatalı.") formda gösterilir.
-      setError(errorMessage(err, tab === 'register' ? 'Kayıt başarısız.' : 'Giriş başarısız.'))
+      // Hatalı giriş (401): e-posta ve şifre alanları birlikte işaretlenir, mesaj özet kutusunda gösterilir.
+      if (tab === 'login' && err instanceof ApiError && err.status === 401) {
+        fe.setFieldErrors({ email: '', password: 'E-posta adresinizi ve şifrenizi kontrol edin.' }, err.message)
+      } else {
+        // 422 doğrulama hataları (ör. e-posta zaten kayıtlı, zayıf şifre) ilgili alanın altında gösterilir.
+        fe.setFromError(err, tab === 'register' ? 'Kayıt başarısız.' : 'Giriş başarısız.')
+      }
     } finally {
       setSubmitting(false)
     }
@@ -103,53 +127,55 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form ref={fe.formRef} noValidate onSubmit={handleSubmit} className="p-6 space-y-4">
+          <FormErrorSummary summary={fe.summary} />
+
           {tab === 'register' && (
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1.5">
+              <label htmlFor={fe.inputId('name')} className={cn(labelBase, fe.has('name') && 'text-destructive')}>
                 Ad Soyad
               </label>
               <input
                 type="text"
+                {...fe.fieldProps('name')}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => { setName(e.target.value); fe.clear('name') }}
                 placeholder="Adınız ve soyadınız"
-                className="w-full px-3 py-2.5 border border-border rounded-lg text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+                className={fe.fieldClass('name', inputBase)}
               />
+              <FieldError id={fe.errorId('name')} message={fe.error('name')} />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1.5">
+            <label htmlFor={fe.inputId('email')} className={cn(labelBase, fe.has('email') && 'text-destructive')}>
               Email Adresi
             </label>
             <input
               type="email"
+              {...fe.fieldProps('email')}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { setEmail(e.target.value); fe.clear('email') }}
               placeholder="ornek@kitapussu.com"
-              className="w-full px-3 py-2.5 border border-border rounded-lg text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+              className={fe.fieldClass('email', inputBase)}
             />
+            <FieldError id={fe.errorId('email')} message={fe.error('email')} />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1.5">
+            <label htmlFor={fe.inputId('password')} className={cn(labelBase, fe.has('password') && 'text-destructive')}>
               Şifre
             </label>
             <input
               type="password"
+              {...fe.fieldProps('password')}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => { setPassword(e.target.value); fe.clear('password') }}
               placeholder="••••••••"
-              className="w-full px-3 py-2.5 border border-border rounded-lg text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+              className={fe.fieldClass('password', inputBase)}
             />
+            <FieldError id={fe.errorId('password')} message={fe.error('password')} />
           </div>
-
-          {error && (
-            <div role="alert" className="bg-red-50 border-l-2 border-red-400 p-3 rounded text-xs text-red-700">
-              {error}
-            </div>
-          )}
 
           {tab === 'register' && (
             <p className="text-xs text-muted-foreground">Şifre en az 8 karakter olmalı, harf ve rakam içermelidir.</p>

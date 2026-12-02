@@ -24,6 +24,17 @@ enum OrderStatus: string
         return in_array($next, $this->allowedTransitions(), true);
     }
 
+    /** Kullanıcıya gösterilen Türkçe durum adı. */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Pending => 'Beklemede',
+            self::Shipped => 'Kargoda',
+            self::Delivered => 'Teslim Edildi',
+            self::Cancelled => 'İptal Edildi',
+        };
+    }
+
     /** İptal ve teslim edilmiş siparişler artık değiştirilemez. */
     public function isFinal(): bool
     {

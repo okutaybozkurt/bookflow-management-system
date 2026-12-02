@@ -105,9 +105,9 @@ return array (
   'min' => 
   array (
     'array' => ':Attribute en az :min öge içerebilir.',
-    'file' => ':Attribute en az :min kilobayt olabilir.',
-    'numeric' => ':Attribute en az :min olabilir.',
-    'string' => ':Attribute en az :min karakter olabilir.',
+    'file' => ':Attribute en az :min kilobayt olmalıdır.',
+    'numeric' => ':Attribute en az :min olmalıdır.',
+    'string' => ':Attribute en az :min karakter olmalıdır.',
   ),
   'min_digits' => ':Attribute en az :min basamak içermelidir.',
   'missing' => ':Attribute alanı eksik olmalıdır.',
@@ -195,6 +195,15 @@ return array (
   'you_have_x_teams_remaining' => 'Şu anda :teamCount takımınız kaldı.',
   'attributes' => 
   array (
+    'publisher' => 'yayınevi',
+    'translator' => 'çevirmen',
+    'original_title' => 'orijinal adı',
+    'binding_type' => 'cilt tipi',
+    'paper_type' => 'kağıt cinsi',
+    'dimensions' => 'boyut',
+    'edition_number' => 'baskı sayısı',
+    'first_edition_year' => 'İlk baskı yılı',
+    'product_code' => 'ürün kodu',
     'min_price' => 'en düşük fiyat',
     'max_price' => 'en yüksek fiyat',
     'in_stock' => 'stokta olanlar',
@@ -203,7 +212,7 @@ return array (
     'user_id' => 'kullanıcı',
     'from' => 'başlangıç tarihi',
     'to' => 'bitiş tarihi',
-    'action' => 'işlem',
+    'action' => 'İşlem',
     'subject_type' => 'kayıt türü',
     'page' => 'sayfa',
     'name' => 'ad soyad',

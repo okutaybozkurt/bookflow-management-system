@@ -47,12 +47,21 @@ erDiagram
         bigint id PK
         varchar title
         varchar isbn UK
+        varchar publisher
+        varchar translator
+        varchar original_title
         decimal price
         int stock
         varchar cover_image
         text description
         smallint page_count
+        varchar binding_type
+        varchar paper_type
+        varchar dimensions
         smallint published_year
+        smallint edition_number
+        smallint first_edition_year
+        varchar product_code UK
         varchar language
         boolean is_active
         bigint author_id FK

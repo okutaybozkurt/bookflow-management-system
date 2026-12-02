@@ -6,15 +6,24 @@ import { useApp } from '@/lib/store'
 import { errorMessage } from '@/lib/api'
 import { reviewsApi, type Review } from '@/lib/services'
 import { cn } from '@/lib/utils'
+import { useFieldErrors } from '@/lib/useFieldErrors'
+import { FieldError, FormErrorSummary } from '@/components/FormErrors'
+
+type ReviewField = 'rating' | 'comment'
+const REVIEW_FIELDS: ReviewField[] = ['rating', 'comment']
+const REVIEW_LABELS: Record<ReviewField, string> = { rating: 'Puan', comment: 'Yorum' }
+const COMMENT_MAX = 1000
 
 /** Kitap yorumları: listeleme, ekleme, güncelleme ve silme (backend'e bağlı). */
 export default function BookReviews({ bookId }: { bookId: string }) {
   const { userRole, userId, userName, addToast, refreshCatalog, setAuthModalOpen } = useApp()
   const [reviews, setReviews] = useState<Review[]>([])
   const [loading, setLoading] = useState(true)
-  const [rating, setRating] = useState(5)
+  // Yeni yorumda puan seçilmemiş başlar (0); kullanıcı bilinçli olarak puan vermelidir.
+  const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
+  const fe = useFieldErrors<ReviewField>({ fields: REVIEW_FIELDS, labels: REVIEW_LABELS })
 
   const load = useCallback(async () => {
     try {
@@ -43,6 +52,13 @@ export default function BookReviews({ bookId }: { bookId: string }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (userRole === 'guest') return setAuthModalOpen(true)
+
+    const valid = fe.validate({
+      rating: (rating < 1 || rating > 5) && 'Lütfen 1 ile 5 yıldız arasında bir puan seçin.',
+      comment: comment.length > COMMENT_MAX && `Yorum en fazla ${COMMENT_MAX} karakter olabilir.`,
+    })
+    if (!valid) return
+
     setBusy(true)
     try {
       if (mine) await reviewsApi.update(mine.id, { rating, comment })
@@ -50,6 +66,7 @@ export default function BookReviews({ bookId }: { bookId: string }) {
       addToast(mine ? 'Yorumunuz güncellendi.' : 'Yorumunuz eklendi.', 'success')
       await afterChange()
     } catch (error) {
+      fe.setFromError(error, 'Yorum kaydedilemedi.')
       addToast(errorMessage(error, 'Yorum kaydedilemedi.'), 'error')
     } finally {
       setBusy(false)
@@ -60,7 +77,7 @@ export default function BookReviews({ bookId }: { bookId: string }) {
     if (!confirm('Bu yorum silinsin mi?')) return
     try {
       await reviewsApi.remove(review.id)
-      if (review.id === mine?.id) { setRating(5); setComment('') }
+      if (review.id === mine?.id) { setRating(0); setComment(''); fe.reset() }
       addToast('Yorum silindi.', 'success')
       await afterChange()
     } catch (error) {
@@ -76,24 +93,49 @@ export default function BookReviews({ bookId }: { bookId: string }) {
         <span className="text-sm text-muted-foreground">({reviews.length})</span>
       </div>
 
-      <form onSubmit={submit} className="bg-white border border-border rounded-xl p-4 space-y-3">
-        <div className="flex items-center gap-1">
-          <span className="text-xs font-semibold text-muted-foreground mr-2">
-            {mine ? 'Yorumunuzu düzenleyin' : `Puanınız${userName ? ` (${userName})` : ''}`}
-          </span>
-          {[1, 2, 3, 4, 5].map((s) => (
-            <button key={s} type="button" onClick={() => setRating(s)} aria-label={`${s} yıldız`}>
-              <Star className={cn('w-5 h-5', s <= rating ? 'text-yellow-400 fill-yellow-400' : 'text-muted-foreground/30')} />
-            </button>
-          ))}
+      <form ref={fe.formRef} noValidate onSubmit={submit} className="bg-white border border-border rounded-xl p-4 space-y-3">
+        <FormErrorSummary summary={fe.summary} />
+        <div>
+          <div
+            {...fe.fieldProps('rating')}
+            role="radiogroup"
+            aria-label="Puan"
+            tabIndex={-1}
+            className={cn(
+              'inline-flex items-center gap-1 rounded-lg border border-transparent px-1 py-0.5 outline-none',
+              fe.has('rating') && 'border-destructive bg-destructive/5 ring-2 ring-destructive/20',
+            )}
+          >
+            <span className={cn('text-xs font-semibold text-muted-foreground mr-2', fe.has('rating') && 'text-destructive')}>
+              {mine ? 'Yorumunuzu düzenleyin' : `Puanınız${userName ? ` (${userName})` : ''}`} *
+            </span>
+            {[1, 2, 3, 4, 5].map((s) => (
+              <button
+                key={s}
+                type="button"
+                role="radio"
+                aria-checked={rating === s}
+                onClick={() => { setRating(s); fe.clear('rating') }}
+                aria-label={`${s} yıldız`}
+              >
+                <Star className={cn('w-5 h-5', s <= rating ? 'text-yellow-400 fill-yellow-400' : 'text-muted-foreground/30')} />
+              </button>
+            ))}
+          </div>
+          <FieldError id={fe.errorId('rating')} message={fe.error('rating')} />
         </div>
-        <textarea
-          rows={2}
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          placeholder={userRole === 'guest' ? 'Yorum yazmak için giriş yapın' : 'Kitap hakkında ne düşünüyorsunuz?'}
-          className="w-full px-3 py-2 border border-border rounded-lg text-sm outline-none focus:border-primary resize-none"
-        />
+        <div>
+          <textarea
+            rows={2}
+            {...fe.fieldProps('comment')}
+            aria-label="Yorum"
+            value={comment}
+            onChange={(e) => { setComment(e.target.value); fe.clear('comment') }}
+            placeholder={userRole === 'guest' ? 'Yorum yazmak için giriş yapın' : 'Kitap hakkında ne düşünüyorsunuz?'}
+            className={fe.fieldClass('comment', 'w-full px-3 py-2 border border-border rounded-lg text-sm outline-none focus:border-primary resize-none')}
+          />
+          <FieldError id={fe.errorId('comment')} message={fe.error('comment')} />
+        </div>
         <button type="submit" disabled={busy} className="bg-primary hover:bg-primary/90 disabled:opacity-60 text-white text-sm font-semibold px-4 py-2 rounded-lg flex items-center gap-2">
           {busy && <Loader2 className="w-4 h-4 animate-spin" />}
           {userRole === 'guest' ? 'Giriş Yap' : mine ? 'Yorumu Güncelle' : 'Yorum Gönder'}

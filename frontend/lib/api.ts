@@ -7,6 +7,14 @@ export const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:800
 
 const TOKEN_KEY = 'bookflow_token'
 export const UNAUTHORIZED_EVENT = 'bookflow:unauthorized'
+/** Her başarısız istekte yayınlanır; hatayı kendisi yutan çağrılarda (ör. sipariş) formun alan hatalarını göstermesi için. */
+export const API_ERROR_EVENT = 'bookflow:api-error'
+
+export interface ApiErrorEventDetail {
+  path: string
+  method: string
+  error: ApiError
+}
 
 export const tokenStore = {
   get(): string | null {
@@ -94,7 +102,9 @@ export async function api<T = unknown>(path: string, options: RequestOptions = {
 
     const errors: Record<string, string[]> = data?.errors ?? {}
     const first = Object.values(errors)[0]?.[0]
-    throw new ApiError(res.status, first || data?.message || 'İşlem başarısız.', errors)
+    const error = new ApiError(res.status, first || data?.message || 'İşlem başarısız.', errors)
+    window.dispatchEvent(new CustomEvent<ApiErrorEventDetail>(API_ERROR_EVENT, { detail: { path, method, error } }))
+    throw error
   }
 
   return data as T

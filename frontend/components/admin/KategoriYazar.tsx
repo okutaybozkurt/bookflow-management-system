@@ -5,6 +5,10 @@ import { Check, Edit2, Loader2, Plus, Trash2, X } from 'lucide-react'
 import { useApp } from '@/lib/store'
 import { errorMessage } from '@/lib/api'
 import { authorsApi, categoriesApi } from '@/lib/services'
+import { useFieldErrors } from '@/lib/useFieldErrors'
+import { FieldError } from '@/components/FormErrors'
+
+const NAME_FIELDS = ['name'] as const
 
 interface Item { id: string; name: string; booksCount?: number }
 
@@ -24,9 +28,13 @@ function ListCard({ title, noun, items, onCreate, onRename, onDelete }: ListCard
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [busy, setBusy] = useState(false)
+  // Tek alanlı formlar: eşlenemeyen hata (ör. 403) da doğrudan ad alanının altında gösterilir.
+  const addFe = useFieldErrors({ fields: NAME_FIELDS, fallbackField: 'name' })
+  const editFe = useFieldErrors({ fields: NAME_FIELDS, fallbackField: 'name' })
 
   // Her işlem: API çağrısı → listeyi yenile → bildirim. Hata mesajı API'den gelir.
-  const run = async (action: () => Promise<unknown>, success: string) => {
+  // Form hatası olduğunda (fe verilirse) mesaj ilgili alanın altında da gösterilir.
+  const run = async (action: () => Promise<unknown>, success: string, fe?: typeof addFe) => {
     setBusy(true)
     try {
       await action()
@@ -34,6 +42,7 @@ function ListCard({ title, noun, items, onCreate, onRename, onDelete }: ListCard
       addToast(success, 'success')
       return true
     } catch (error) {
+      fe?.setFromError(error)
       addToast(errorMessage(error), 'error')
       return false
     } finally {
@@ -43,13 +52,19 @@ function ListCard({ title, noun, items, onCreate, onRename, onDelete }: ListCard
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newName.trim()) return
-    if (await run(() => onCreate(newName.trim()), `${noun} eklendi.`)) setNewName('')
+    if (!addFe.validate({ name: !newName.trim() && `${noun} adı zorunludur.` })) return
+    if (await run(() => onCreate(newName.trim()), `${noun} eklendi.`, addFe)) setNewName('')
   }
 
   const saveEdit = async (id: string) => {
-    if (!editName.trim()) return
-    if (await run(() => onRename(id, editName.trim()), `${noun} güncellendi.`)) setEditingId(null)
+    if (!editFe.validate({ name: !editName.trim() && `${noun} adı boş bırakılamaz.` })) return
+    if (await run(() => onRename(id, editName.trim()), `${noun} güncellendi.`, editFe)) setEditingId(null)
+  }
+
+  const startEdit = (item: Item) => {
+    setEditingId(item.id)
+    setEditName(item.name)
+    editFe.reset()
   }
 
   const remove = (item: Item) => {
@@ -63,45 +78,55 @@ function ListCard({ title, noun, items, onCreate, onRename, onDelete }: ListCard
         <span className="text-xs text-muted-foreground">{items.length} kayıt</span>
       </div>
 
-      <form onSubmit={add} className="px-5 py-3 border-b border-border flex gap-2">
-        <input
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder={`Yeni ${noun.toLowerCase()} adı`}
-          className="flex-1 px-3 py-2 border border-border rounded-lg text-sm outline-none focus:border-primary"
-        />
-        <button
-          type="submit"
-          disabled={busy || !newName.trim()}
-          className="flex items-center gap-1.5 bg-primary hover:bg-primary/90 disabled:opacity-50 text-white text-sm font-semibold px-3 py-2 rounded-lg"
-        >
-          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Ekle
-        </button>
+      <form ref={addFe.formRef} noValidate onSubmit={add} className="px-5 py-3 border-b border-border">
+        <div className="flex gap-2">
+          <input
+            {...addFe.fieldProps('name')}
+            aria-label={`Yeni ${noun.toLowerCase()} adı`}
+            value={newName}
+            onChange={(e) => { setNewName(e.target.value); addFe.clear('name') }}
+            placeholder={`Yeni ${noun.toLowerCase()} adı`}
+            className={addFe.fieldClass('name', 'flex-1 px-3 py-2 border border-border rounded-lg text-sm outline-none focus:border-primary')}
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            className="flex items-center gap-1.5 bg-primary hover:bg-primary/90 disabled:opacity-50 text-white text-sm font-semibold px-3 py-2 rounded-lg"
+          >
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Ekle
+          </button>
+        </div>
+        <FieldError id={addFe.errorId('name')} message={addFe.error('name')} />
       </form>
 
       <ul className="divide-y divide-border max-h-[480px] overflow-y-auto">
         {items.length === 0 && <li className="px-5 py-8 text-center text-sm text-muted-foreground">Kayıt yok.</li>}
         {items.map((item) => (
-          <li key={item.id} className="px-5 py-2.5 flex items-center gap-3">
+          <li key={item.id} className="px-5 py-2.5">
             {editingId === item.id ? (
-              <>
-                <input
-                  autoFocus
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && saveEdit(item.id)}
-                  className="flex-1 px-2 py-1 border border-primary rounded-md text-sm outline-none"
-                />
-                <button onClick={() => saveEdit(item.id)} disabled={busy} aria-label="Kaydet" className="p-1.5 text-green-600 hover:bg-green-50 rounded-md"><Check className="w-4 h-4" /></button>
-                <button onClick={() => setEditingId(null)} aria-label="Vazgeç" className="p-1.5 text-muted-foreground hover:bg-muted rounded-md"><X className="w-4 h-4" /></button>
-              </>
+              <div ref={editFe.containerRef}>
+                <div className="flex items-center gap-3">
+                  <input
+                    autoFocus
+                    {...editFe.fieldProps('name')}
+                    aria-label={`${noun} adı`}
+                    value={editName}
+                    onChange={(e) => { setEditName(e.target.value); editFe.clear('name') }}
+                    onKeyDown={(e) => e.key === 'Enter' && saveEdit(item.id)}
+                    className={editFe.fieldClass('name', 'flex-1 px-2 py-1 border border-primary rounded-md text-sm outline-none')}
+                  />
+                  <button onClick={() => saveEdit(item.id)} disabled={busy} aria-label="Kaydet" className="p-1.5 text-green-600 hover:bg-green-50 rounded-md"><Check className="w-4 h-4" /></button>
+                  <button onClick={() => { setEditingId(null); editFe.reset() }} aria-label="Vazgeç" className="p-1.5 text-muted-foreground hover:bg-muted rounded-md"><X className="w-4 h-4" /></button>
+                </div>
+                <FieldError id={editFe.errorId('name')} message={editFe.error('name')} />
+              </div>
             ) : (
-              <>
+              <div className="flex items-center gap-3">
                 <span className="flex-1 text-sm text-foreground">{item.name}</span>
                 <span className="text-xs text-muted-foreground">{item.booksCount ?? 0} kitap</span>
-                <button onClick={() => { setEditingId(item.id); setEditName(item.name) }} aria-label="Düzenle" className="p-1.5 text-primary hover:bg-primary/10 rounded-md"><Edit2 className="w-3.5 h-3.5" /></button>
+                <button onClick={() => startEdit(item)} aria-label="Düzenle" className="p-1.5 text-primary hover:bg-primary/10 rounded-md"><Edit2 className="w-3.5 h-3.5" /></button>
                 <button onClick={() => remove(item)} disabled={busy} aria-label="Sil" className="p-1.5 text-red-500 hover:bg-red-50 rounded-md"><Trash2 className="w-3.5 h-3.5" /></button>
-              </>
+              </div>
             )}
           </li>
         ))}

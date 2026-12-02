@@ -53,4 +53,27 @@ class CatalogData
         ['Suç ve Ceza', 75.00, 140, '9789750719387.png', '9789750719387', 13, 0],
         ['Kozmos', 115.00, 75, '9789752115118.png', '9789752115118', 14, 8],
     ];
+
+    /**
+     * Örnek künye bilgileri (isbn => [yayınevi, çevirmen, orijinal adı, cilt tipi, kağıt cinsi,
+     * boyut, sayfa, yayın yılı, baskı sayısı, ilk baskı yılı]). Gösterim amaçlı örnek veridir;
+     * yönetim panelinden değiştirilebilir.
+     */
+    public const DETAILS = [
+        '9780451524935' => ['Can Yayınları', 'Celal Üster', 'Nineteen Eighty-Four', 'Karton Kapak', 'Kitap Kağıdı', '13,5 x 21', 352, 2019, 40, 1949],
+        '9780132350884' => ['Pearson Education', null, 'Clean Code', 'Karton Kapak', '2. Hamur', '17,5 x 23,5', 464, 2008, 1, 2008],
+        '9786052163115' => ['Pegasus Yayınları', 'Kerem Tuncer', 'Atomic Habits', 'Karton Kapak', 'Kitap Kağıdı', '13,5 x 21,5', 328, 2019, 5, 2018],
+        '9781451673319' => ['İthaki Yayınları', 'Ahmet Ergenç', 'Fahrenheit 451', 'Karton Kapak', '1. Hamur', '13,5 x 21', 208, 2020, 12, 1953],
+        '9786052205532' => ['Kolektif Kitap', 'Ertuğrul Genç', 'Sapiens: A Brief History of Humankind', 'Karton Kapak', 'Kitap Kağıdı', '15 x 22', 464, 2015, 80, 2011],
+        '9780747532743' => ['Yapı Kredi Yayınları', 'Sevin Okyay', "Harry Potter and the Philosopher's Stone", 'Karton Kapak', '2. Hamur', '13,5 x 21,5', 336, 2001, 30, 1997],
+        '9789750726439' => ['Can Yayınları', 'Ahmet Cemal', 'O Alquimista', 'Karton Kapak', '2. Hamur', '13,5 x 21', 192, 2018, 55, 1988],
+        '9786057635836' => ['Kronik Kitap', null, null, 'Karton Kapak', 'Kitap Kağıdı', '13,5 x 21,5', 208, 2021, 3, 2021],
+        '9789755395269' => ['Okuyan Us Yayınları', 'Selçuk Budak', "Man's Search for Meaning", 'Karton Kapak', '2. Hamur', '13,5 x 21', 176, 2013, 20, 1946],
+        '9786053606116' => ['İş Bankası Kültür Yayınları', 'Mustafa Tüzel', 'Also sprach Zarathustra', 'Karton Kapak', '2. Hamur', '13,5 x 21', 440, 2018, 10, 1883],
+        '9786050904444' => ['Domingo Yayınevi', 'Ayşe Işın Sarıgöl', 'Steve Jobs', 'Ciltli', 'Kitap Kağıdı', '16 x 24', 696, 2011, 2, 2011],
+        '9786053606115' => ['İş Bankası Kültür Yayınları', 'Ahmet Cemal', 'Schachnovelle', 'Karton Kapak', '1. Hamur', '12 x 19,5', 80, 2019, 25, 1942],
+        '9789753638029' => ['YKY', null, null, 'Karton Kapak', '2. Hamur', '13,5 x 21', 160, 2017, 90, 1943],
+        '9789750719387' => ['İş Bankası Kültür Yayınları', 'Mehmet Özgül', 'Преступление и наказание', 'Karton Kapak', '2. Hamur', '13,5 x 21', 688, 2019, 15, 1866],
+        '9789752115118' => ['Say Yayınları', 'Ayşe Başçı Sander', 'Cosmos', 'Karton Kapak', 'Kitap Kağıdı', '15 x 22', 400, 2016, 12, 1980],
+    ];
 }
