@@ -1,15 +1,14 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ArrowDownUp, SearchX, Sparkles, Star, TrendingUp, X } from 'lucide-react'
+import { ArrowDownUp, SearchX, X } from 'lucide-react'
 import { useApp } from '@/lib/store'
 import type { Book } from '@/lib/store/types'
 import BookCard, { BookCardSkeleton } from './BookCard'
-import BookShelf from './BookShelf'
 import CategoryBar from './CategoryBar'
 import HeroSlider, { HeroSliderSkeleton } from './HeroSlider'
 import { CATALOG_ANCHOR, useCatalogFilter } from './CatalogFilter'
-import { bestSellers, byNewest, newest, topRated } from './storeRules'
+import { byNewest } from './storeRules'
 
 type SortKey = 'default' | 'price-asc' | 'price-desc' | 'rating' | 'sold' | 'newest'
 
@@ -21,8 +20,6 @@ const SORTS: { value: SortKey; label: string; compare?: (a: Book, b: Book) => nu
   { value: 'price-asc', label: 'Fiyat: Düşükten Yükseğe', compare: (a, b) => a.price - b.price },
   { value: 'price-desc', label: 'Fiyat: Yüksekten Düşüğe', compare: (a, b) => b.price - a.price },
 ]
-
-const SHELF_SIZE = 10
 
 export default function BooksGrid() {
   const { books, catalogLoading, catalogError, refreshCatalog, catalogSearch, setCatalogSearch } = useApp()
@@ -41,12 +38,6 @@ export default function BooksGrid() {
     return compare ? [...list].sort(compare) : list
   }, [books, activeCategory, term, sort, onlyInStock])
 
-  // Raflar: yalnızca gerçek veriden; satış/yorum yoksa ilgili raf gösterilmez.
-  const shelves = useMemo(() => [
-    { key: 'best', title: 'Çok Satanlar', subtitle: 'Gerçek sipariş adetlerine göre', icon: TrendingUp, books: bestSellers(books).slice(0, SHELF_SIZE) },
-    { key: 'new', title: 'Yeni Eklenenler', subtitle: 'Kataloğa en son eklenen kitaplar', icon: Sparkles, books: newest(books).slice(0, SHELF_SIZE) },
-    { key: 'rated', title: 'En Beğenilenler', subtitle: 'Okur puanlarına göre', icon: Star, books: topRated(books).slice(0, SHELF_SIZE) },
-  ].filter((s) => s.books.length > 0), [books])
 
   const isFiltered = Boolean(catalogSearch) || activeCategory !== 'Hepsi' || onlyInStock
   const showHome = !catalogSearch && !catalogError
@@ -62,10 +53,6 @@ export default function BooksGrid() {
     <section className="mx-auto max-w-7xl px-4 py-6 md:py-8">
       {/* Slider: katalog yüklenirken iskelet */}
       {showHome && (catalogLoading ? <HeroSliderSkeleton /> : <HeroSlider />)}
-
-      {/* Raflar yalnızca filtresiz ana sayfada */}
-      {showHome && !catalogLoading && activeCategory === 'Hepsi' &&
-        shelves.map((s) => <BookShelf key={s.key} title={s.title} subtitle={s.subtitle} icon={s.icon} books={s.books} />)}
 
       <div id={CATALOG_ANCHOR} className="scroll-mt-36 md:scroll-mt-24">
         <CategoryBar activeCategory={activeCategory} onCategoryChange={setActiveCategory} />
