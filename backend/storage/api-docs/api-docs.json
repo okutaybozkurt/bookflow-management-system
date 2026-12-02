@@ -1353,6 +1353,11 @@
                                     "status": {
                                         "type": "string",
                                         "example": "shipped"
+                                    },
+                                    "note": {
+                                        "type": "string",
+                                        "example": "Takip no: 1234567890",
+                                        "nullable": true
                                     }
                                 },
                                 "type": "object"
@@ -1616,6 +1621,445 @@
                 "responses": {
                     "200": {
                         "description": "Kayıt listesi"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/coupons": {
+            "get": {
+                "tags": [
+                    "Yönetici - Kuponlar"
+                ],
+                "summary": "Kuponları listele (kullanım sayısı ve durumla)",
+                "operationId": "140d7c914eee2a2cba7266e5a9b96ad4",
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Kupon listesi"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Yönetici - Kuponlar"
+                ],
+                "summary": "Kupon oluştur",
+                "operationId": "a003f0dfd3b2b9d14ca1380e7f5d56c2",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "code",
+                                    "type",
+                                    "value"
+                                ],
+                                "properties": {
+                                    "code": {
+                                        "type": "string",
+                                        "example": "HOSGELDIN10"
+                                    },
+                                    "type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "percent",
+                                            "fixed"
+                                        ]
+                                    },
+                                    "value": {
+                                        "type": "number",
+                                        "example": 10
+                                    },
+                                    "min_order_amount": {
+                                        "type": "number",
+                                        "example": 0
+                                    },
+                                    "max_discount": {
+                                        "type": "number",
+                                        "nullable": true
+                                    },
+                                    "usage_limit": {
+                                        "type": "integer",
+                                        "nullable": true
+                                    },
+                                    "per_user_limit": {
+                                        "type": "integer",
+                                        "example": 1
+                                    },
+                                    "starts_at": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "nullable": true
+                                    },
+                                    "expires_at": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "nullable": true
+                                    },
+                                    "is_active": {
+                                        "type": "boolean",
+                                        "example": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Oluşturuldu"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/coupons/{coupon}": {
+            "put": {
+                "tags": [
+                    "Yönetici - Kuponlar"
+                ],
+                "summary": "Kuponu güncelle",
+                "operationId": "2daaee2e05d4686feb9b72c077a1e85d",
+                "parameters": [
+                    {
+                        "name": "coupon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Güncellendi"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Yönetici - Kuponlar"
+                ],
+                "summary": "Kuponu sil (siparişte kullanılmışsa 409)",
+                "operationId": "f5f8dfd625a22bb40aee30ff631d0e03",
+                "parameters": [
+                    {
+                        "name": "coupon",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Silindi"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/settings": {
+            "get": {
+                "tags": [
+                    "Yönetici - Ayarlar"
+                ],
+                "summary": "Mağaza ayarları (düşük stok eşiği)",
+                "operationId": "e9a3b983db9995b3b677241f651fe305",
+                "responses": {
+                    "200": {
+                        "description": "Ayarlar"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "Yönetici - Ayarlar"
+                ],
+                "summary": "Mağaza ayarlarını güncelle",
+                "operationId": "45606cb8b844f2363952b1ee9a8c6393",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "low_stock_threshold"
+                                ],
+                                "properties": {
+                                    "low_stock_threshold": {
+                                        "type": "integer",
+                                        "example": 5
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Güncellendi"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/reviews": {
+            "get": {
+                "tags": [
+                    "Yönetici - Yorumlar"
+                ],
+                "summary": "Tüm yorumları listele (arama, puan ve kitap filtresi)",
+                "operationId": "094b22ac805d27ffac7c305e98605465",
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "rating",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 5,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "book_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Sayfalı yorum listesi"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/reviews/summary": {
+            "get": {
+                "tags": [
+                    "Yönetici - Yorumlar"
+                ],
+                "summary": "Yorum özeti (toplam yorum, ortalama puan, puan dağılımı)",
+                "operationId": "df74a2ef1978cdf64dd7363313e9551a",
+                "responses": {
+                    "200": {
+                        "description": "Özet"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/reviews/books": {
+            "get": {
+                "tags": [
+                    "Yönetici - Yorumlar"
+                ],
+                "summary": "Kitap bazında yorum sayısı ve ortalama puan",
+                "operationId": "ce4e2189d8bdf4e747171c4224405efc",
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Kitap listesi"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/reviews/{review}": {
+            "delete": {
+                "tags": [
+                    "Yönetici - Yorumlar"
+                ],
+                "summary": "Yorumu sil (yönetici moderasyonu)",
+                "operationId": "55413dde1f25b7ce9fecac4d0b161e0e",
+                "parameters": [
+                    {
+                        "name": "review",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Silindi"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
                     },
                     "401": {
                         "$ref": "#/components/responses/Unauthorized"
@@ -2211,6 +2655,87 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/NotFound"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/coupons/validate": {
+            "post": {
+                "tags": [
+                    "Kuponlar"
+                ],
+                "summary": "Sepet için kupon önizlemesi (indirim, kargo, toplam)",
+                "operationId": "639e7ddb7067c1b42b2673b899907e64",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "coupon_code",
+                                    "items"
+                                ],
+                                "properties": {
+                                    "coupon_code": {
+                                        "type": "string",
+                                        "example": "HOSGELDIN10"
+                                    },
+                                    "items": {
+                                        "type": "array",
+                                        "items": {
+                                            "properties": {
+                                                "book_id": {
+                                                    "type": "integer"
+                                                },
+                                                "quantity": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Geçerli kupon: subtotal, discount, shipping_fee, total"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationError"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/coupons": {
+            "get": {
+                "tags": [
+                    "Kuponlar"
+                ],
+                "summary": "Kullanabileceğim aktif kuponlar",
+                "operationId": "049926cbbf35a6a55cfa09b633fd5969",
+                "responses": {
+                    "200": {
+                        "description": "Kupon listesi"
                     },
                     "401": {
                         "$ref": "#/components/responses/Unauthorized"
@@ -3132,8 +3657,24 @@
             "description": "Yalnızca admin: satış/gelir raporları"
         },
         {
+            "name": "Yönetici - Yorumlar",
+            "description": "Yalnızca admin: yorum moderasyonu"
+        },
+        {
             "name": "Yönetici - İşlem Kayıtları",
             "description": "Yalnızca admin: activity log"
+        },
+        {
+            "name": "Yönetici - Kuponlar",
+            "description": "Yönetici - Kuponlar"
+        },
+        {
+            "name": "Yönetici - Ayarlar",
+            "description": "Yönetici - Ayarlar"
+        },
+        {
+            "name": "Kuponlar",
+            "description": "Kuponlar"
         }
     ]
 }

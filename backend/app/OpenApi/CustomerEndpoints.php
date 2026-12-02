@@ -121,4 +121,13 @@ final class CustomerEndpoints
         responses: [new OA\Response(response: 200, description: 'Geçerli kupon: subtotal, discount, shipping_fee, total'), new OA\Response(response: 422, ref: '#/components/responses/ValidationError'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized')]
     )]
     public function validateCoupon() {}
+
+    #[OA\Get(
+        path: '/coupons',
+        summary: 'Kullanabileceğim aktif kuponlar',
+        security: [['bearerAuth' => []]],
+        tags: ['Kuponlar'],
+        responses: [new OA\Response(response: 200, description: 'Kupon listesi'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized')]
+    )]
+    public function availableCoupons() {}
 }

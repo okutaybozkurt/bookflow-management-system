@@ -33,6 +33,7 @@ use OpenApi\Attributes as OA;
 #[OA\Tag(name: 'Yönetici - Kullanıcılar', description: 'Yalnızca admin: kullanıcı yönetimi')]
 #[OA\Tag(name: 'Yönetici - Siparişler', description: 'Yalnızca admin: tüm siparişler ve durum güncelleme')]
 #[OA\Tag(name: 'Yönetici - Raporlar', description: 'Yalnızca admin: satış/gelir raporları')]
+#[OA\Tag(name: 'Yönetici - Yorumlar', description: 'Yalnızca admin: yorum moderasyonu')]
 #[OA\Tag(name: 'Yönetici - İşlem Kayıtları', description: 'Yalnızca admin: activity log')]
 #[OA\Response(
     response: 'Unauthorized',

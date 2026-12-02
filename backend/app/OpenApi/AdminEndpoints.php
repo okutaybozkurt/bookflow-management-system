@@ -348,4 +348,43 @@ final class AdminEndpoints
         responses: [new OA\Response(response: 200, description: 'Güncellendi'), new OA\Response(response: 422, ref: '#/components/responses/ValidationError'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
     )]
     public function updateSettings() {}
+
+    #[OA\Get(
+        path: '/admin/reviews',
+        summary: 'Tüm yorumları listele (arama, puan ve kitap filtresi)',
+        security: [['bearerAuth' => []]],
+        tags: ['Yönetici - Yorumlar'],
+        parameters: [new OA\Parameter(name: 'search', in: 'query', schema: new OA\Schema(type: 'string')), new OA\Parameter(name: 'rating', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 5)), new OA\Parameter(name: 'book_id', in: 'query', schema: new OA\Schema(type: 'integer')), new OA\Parameter(name: 'per_page', in: 'query', schema: new OA\Schema(type: 'integer'))],
+        responses: [new OA\Response(response: 200, description: 'Sayfalı yorum listesi'), new OA\Response(response: 422, ref: '#/components/responses/ValidationError'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
+    )]
+    public function adminReviews() {}
+
+    #[OA\Get(
+        path: '/admin/reviews/summary',
+        summary: 'Yorum özeti (toplam yorum, ortalama puan, puan dağılımı)',
+        security: [['bearerAuth' => []]],
+        tags: ['Yönetici - Yorumlar'],
+        responses: [new OA\Response(response: 200, description: 'Özet'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
+    )]
+    public function adminReviewSummary() {}
+
+    #[OA\Get(
+        path: '/admin/reviews/books',
+        summary: 'Kitap bazında yorum sayısı ve ortalama puan',
+        security: [['bearerAuth' => []]],
+        tags: ['Yönetici - Yorumlar'],
+        parameters: [new OA\Parameter(name: 'search', in: 'query', schema: new OA\Schema(type: 'string')), new OA\Parameter(name: 'per_page', in: 'query', schema: new OA\Schema(type: 'integer'))],
+        responses: [new OA\Response(response: 200, description: 'Kitap listesi'), new OA\Response(response: 422, ref: '#/components/responses/ValidationError'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
+    )]
+    public function adminReviewBooks() {}
+
+    #[OA\Delete(
+        path: '/admin/reviews/{review}',
+        summary: 'Yorumu sil (yönetici moderasyonu)',
+        security: [['bearerAuth' => []]],
+        tags: ['Yönetici - Yorumlar'],
+        parameters: [new OA\Parameter(name: 'review', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
+        responses: [new OA\Response(response: 204, description: 'Silindi'), new OA\Response(response: 404, ref: '#/components/responses/NotFound'), new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'), new OA\Response(response: 403, ref: '#/components/responses/Forbidden')]
+    )]
+    public function adminDeleteReview() {}
 }
